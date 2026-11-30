@@ -4,3 +4,9 @@ node_modules/
 __pycache__/
 .env
 .claude/settings.local.json
+.env*
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*

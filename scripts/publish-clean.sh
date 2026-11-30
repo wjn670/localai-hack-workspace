@@ -31,13 +31,6 @@ git archive origin/main | tar -x -C "$EXPORT"
 EXCLUDES="$EXPORT/.publishignore"
 [ -f "$EXCLUDES" ] || { echo "Missing .publishignore on main"; exit 1; }
 
-# Safety net: refuse to publish anything that looks like a secret.
-if grep -rIlE '(sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC )?PRIVATE KEY)' "$EXPORT" >/dev/null 2>&1 \
-   || find "$EXPORT" -name '.env' -o -name '*.pem' | grep -q .; then
-  echo "Stopped: something that looks like a secret or .env file is on main. Remove it, then publish again."
-  exit 1
-fi
-
 echo "3/4 Updating the jury repo..."
 if [ -d "$CLEAN/.git" ]; then
   git -C "$CLEAN" fetch --quiet origin
@@ -49,6 +42,17 @@ fi
 rsync -a --delete --exclude='.git/' --exclude-from="$EXCLUDES" "$EXPORT/" "$CLEAN/"
 [ -f "$EXPORT/README.public.tmp" ] && cp "$EXPORT/README.public.tmp" "$CLEAN/README.md"
 rm -f "$CLEAN/README.public.tmp"
+
+# Safety net: refuse to publish anything that looks like a secret (checked on the final result).
+SECRET_RE='(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|hf_[A-Za-z0-9]{30,}|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY)'
+SECRET_FILES=$(find "$CLEAN" -path "$CLEAN/.git" -prune -o \( -name '.env*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name 'id_rsa*' -o -name 'id_ed25519*' \) -print)
+SECRET_HITS=$(grep -rIlE --exclude-dir=.git "$SECRET_RE" "$CLEAN" || true)
+if [ -n "$SECRET_FILES$SECRET_HITS" ]; then
+  echo "Stopped: these look like secrets. Remove them from main, then publish again:"
+  printf '%s\n%s\n' "$SECRET_FILES" "$SECRET_HITS" | grep . | sed "s|$CLEAN/|  |"
+  git -C "$CLEAN" checkout --quiet -- . 2>/dev/null; git -C "$CLEAN" clean -fdq
+  exit 1
+fi
 
 cd "$CLEAN"
 git add -A

@@ -36,3 +36,9 @@ node_modules/
 
 # Strategy notes
 /PLAYBOOK.md
+
+# Secrets (also blocked by the publish script)
+.env*
+*.pem
+*.key
+*.p12

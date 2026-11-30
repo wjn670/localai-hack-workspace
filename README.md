@@ -13,7 +13,14 @@ git switch <your-lane>   # ai | backend | frontend | pitch (branches already exi
 ```bash
 brew install --cask antigravity-cli
 ```
-Then run `agy` inside the repo folder.
+Then `cd` into the repo folder and run `agy` there. Antigravity works on the folder you start it in.
+
+**Windows laptops:**
+- Install [Git for Windows](https://git-scm.com/download/win) with default options. Its Git Bash runs our
+  `.sh` scripts; Claude Code on Windows needs it anyway.
+- Antigravity CLI: `winget install Google.AntigravityCLI` (or the installer from antigravity.google).
+- In PowerShell or cmd, use the wrappers: `scripts\team-sync.cmd` and `scripts\publish-clean.cmd "<message>"`.
+- `.gitattributes` keeps `.sh` files with Unix line endings, so they run even with Windows Git settings.
 
 **A and B (Claude Code):** open the repo in Claude Code and accept the project settings when asked.
 Two hooks in `.claude/settings.json` run `scripts/team-sync.sh`:

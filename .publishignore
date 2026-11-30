@@ -42,3 +42,6 @@ node_modules/
 *.pem
 *.key
 *.p12
+/scripts/team-sync.cmd
+/scripts/publish-clean.cmd
+/.gitattributes

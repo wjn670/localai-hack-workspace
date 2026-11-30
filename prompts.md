@@ -4,7 +4,7 @@ Antigravity reads AGENTS.md automatically. Paste these to start and end each tas
 
 ## Start a task
 ```
-Run `bash scripts/team-sync.sh` and tell me in 3 lines what teammates changed and whether it affects the frontend.
+Run `bash scripts/team-sync.sh` (on Windows: `scripts\team-sync.cmd`) and tell me in 3 lines what teammates changed and whether it affects the frontend.
 If my branch is behind main and my work is committed, run `git merge origin/main`.
 Read SPEC.md, PLAN.md, DECISIONS.md and frontend/AGENTS.md.
 Take the next "todo" frontend task in PLAN.md, mark it "doing", give me a short plan, then build it.

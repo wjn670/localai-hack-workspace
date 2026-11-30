@@ -1,0 +1,38 @@
+# Paths that stay in the workspace repo and never reach the jury repo (rsync patterns).
+# A leading / means "at the repo root". A trailing / means "a folder".
+
+# Team coordination
+/PLAN.md
+/DECISIONS.md
+/PITCH_NOTES.md
+/SPEC.md
+/prompts.md
+/README.md
+/.publishignore
+
+# AI agent setup
+/AGENTS.md
+CLAUDE.md
+/frontend/AGENTS.md
+.claude/
+.agents/
+
+# Team scripts
+/scripts/team-sync.sh
+/scripts/publish-clean.sh
+
+# Rough work: anything in these folders stays private
+scratch/
+experiments/
+notes/
+/pitch/
+
+# Junk
+.DS_Store
+*.log
+__pycache__/
+node_modules/
+.venv/
+
+# Strategy notes
+/PLAYBOOK.md

@@ -10,6 +10,7 @@ Agents update the status line at the end of every task.
 | 2 | Streaming endpoint from SPEC | backend | todo | `curl` shows streamed tokens |
 | 3 | Demo screen against fake API | frontend | todo | full demo flow clickable with fake data |
 | 4 | Pitch outline v1 | pitch | todo | 5 slides drafted |
+| 5 | Gemini setup test | frontend | done | `frontend/index.html` titled "Gemini test" follows design rules |
 
 ## Gate 2: feature freeze, the whole demo flow works on main
 | # | Task | Lane | Status | Done when |

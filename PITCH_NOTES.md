@@ -10,3 +10,5 @@ Examples:
 - `15:05  frontend  [wow]  Answer streams in word by word with a "running on this laptop" badge`
 - `16:40  backend  [avoid]  Uploading a PDF over 20 pages takes 40 s, use the 3-page sample`
 
+- 22:15  frontend  [feature]  Initial projector-safe "Gemini test" page added with local badge, word-by-word streaming, and all UI states
+

@@ -5,10 +5,15 @@
 ## Setup (each person, once, before the event)
 
 ```bash
-git clone <repo-url> && cd <repo>
-git switch -c <your-lane>   # ai | backend | frontend | pitch
-git push -u origin <your-lane>
+git clone https://github.com/wjn670/localai-hack-workspace.git && cd localai-hack-workspace
+git switch <your-lane>   # ai | backend | frontend | pitch (branches already exist)
 ```
+
+**C (Gemini) also installs the Antigravity CLI and signs in with the Google account that has the Pro plan:**
+```bash
+brew install --cask antigravity-cli
+```
+Then run `agy` inside the repo folder.
 
 **A and B (Claude Code):** open the repo in Claude Code and accept the project settings when asked.
 Two hooks in `.claude/settings.json` run `scripts/team-sync.sh`:
@@ -37,7 +42,7 @@ Read `PITCH_NOTES.md` (what the jury will see, numbers to quote, things to avoid
 - **Workspace repo (this one, private):** all four of us, lane branches, team notes, rough experiments.
 - **Jury repo (public at submission):** only B pushes to it, only through `scripts/publish-clean.sh`.
 
-B, once: `git config hackathon.cleanRemote https://github.com/<owner>/<jury-repo>.git`
+B, once: `git config hackathon.cleanRemote https://github.com/wjn670/localai-hack.git`
 
 At every sync B merges the lane branches into `main`, runs `./run.sh`, then:
 ```bash

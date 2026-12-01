@@ -51,7 +51,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | 2.5 | Speed: VA-API decode, detect every N frames, async, NPU classifier | B | todo | FPS table CPU / iGPU / NPU |
 | 2.6 | Overlay v2: state labels, certainty bar, pulse sparkline, FPS + devices | B (C designs) | todo | D understands it without explanation |
 | 2.7 | Viewer v2: pulse chart per vehicle, trap gallery mode | C | todo | gallery shows ≥4 traps |
-| 2.8 | Jury-eye review after every sync | D | todo | findings listed below |
+| 2.8 | Jury-eye review after every sync | D | doing (reviewing Nextcloud `/outputs/`) | findings listed below |
 
 ## Gate 3: polish + extras (H16-H20), then feature freeze at H-4
 | # | Task | Who | Status | Done when |
@@ -71,6 +71,7 @@ Story and psychology for everyone: `team/STORY.md`.
 ## Jury-eye findings (D adds; owner fixes)
 | Time | Clip @ second | What went wrong | Lane | Status |
 |---|---|---|---|---|
+| 17:02 | `day_uk_ambulance_overtake` @ 0:03, 0:05, 0:07, 0:09+ | Constant false alarms on almost every normal passing car before the ambulance ever appears (dappled tree shadows on red paint & sky-blue windshield glare crossing `v_min=140` -> fake `100% dark between, 2-6 Hz blue/red`; tested on logic `ff378bd` without `ev_v6`) | ai | todo |
 
 ## Open questions
 - [ ] Deadline / exact duration:

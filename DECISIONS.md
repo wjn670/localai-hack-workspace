@@ -18,3 +18,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 13:44  D  Expanded data/clips.md to 24 verified clips (16 tune, 8 test) covering all required traps (hazards, amber beacons, night billboards, traffic lights, brake lights, lights-off) + fire engine + stationary ambulance.
 14:30  B  Intel laptop is Ubuntu 26.04 + Python 3.14.4 with GPU/NPU drivers; install DL Streamer from Intel apt repos (backend/dlstreamer/install.sh), Docker image as fallback.
 14:45  B  Intel apt repo for DL Streamer on Ubuntu 26 returns 403: use the Docker image intel/dlstreamer:2026.2.0-ubuntu24 (final release, not an rc).
+14:50  B  Clips for testing come from the team share into data/clips/ (same folder as A's run_clips.py); share link kept in .env, not in git. try.sh = pick clip, run both runners, compare with data/clips.md.

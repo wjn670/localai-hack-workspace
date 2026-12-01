@@ -10,3 +10,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 12:30  A  Detector trained on images (Roboflow + our clip frames); flash logic designed and tuned, not trained. Clips split tune/test; pitch numbers only from test.
 12:30  A  Outputs: H.264 MP4 + exact spec JSONL + debug JSONL. Videos never in git (Drive).
 12:30  A  Backbone built once by Fable on main; routine tasks Sonnet, hard problems Opus/Fable.
+12:55  D  First 18 clips listed in data/clips.md (12 tune, 6 test), URLs found by agent, expected results to be confirmed by eye. Videos go to Drive only.

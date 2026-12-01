@@ -5,7 +5,7 @@ Tell the detector what it got right and wrong. Needs Python and git; Windows, ma
 ## Get it
 In your repo folder (any branch; commit your own work first, as usual):
 
-    git pull --no-rebase --no-edit origin main
+    git pull --no-rebase --no-edit
 
 ## Start
 Double-click **`label.cmd`** (Windows) or **`label.command`** (macOS) in the repo folder.

@@ -70,7 +70,7 @@ flash:
   drift_min_span_s: 0.8   # ...measured over at least this long (several flash cycles, so left/right alternation averages out)
   # Crop stabilisation: move the region back by the box's wobble against the vehicle's own body
   # (ai/evd/stabilize.py), so a steady light can't slide in and out of a cell and look like a flash.
-  stabilize: true         # measured: with decay 0 no real vehicle lost (21 tune clips)
+  stabilize: false        # Intel laptop, DL Streamer, 5 reviewed clips: on made it worse (F1 0.313 -> 0.278, false alarm 1725 -> 1833 s/h, -2.6 FPS)
   stabilize_min_conf: 0.1  # shifts matched with less confidence count as no shift
   stabilize_decay: 0.0     # the summed shift fades by this per frame, so matching errors don't pile up
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar

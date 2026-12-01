@@ -13,7 +13,7 @@
   h1 { font-size:32px; margin:0; }
   .badge { color:var(--soft); }
   .badge b { color:var(--ok); }
-  main { display:grid; grid-template-columns:260px minmax(0,1fr) 430px; gap:16px; padding:16px 24px; height:calc(100vh - 62px); }
+  main { display:grid; grid-template-columns:260px minmax(0,1fr) 440px; gap:16px; padding:16px 24px; height:calc(100vh - 62px); }
   .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; overflow:auto; min-height:0; }
   h2 { font-size:20px; margin:0 0 8px; }
   button, select, input { font:inherit; color:var(--text); background:#242e38; border:1px solid var(--line); border-radius:8px; padding:6px 12px; }
@@ -21,11 +21,11 @@
   button:hover { background:#2e3a46; }
   button.accent { background:var(--accent); color:#1a1200; border-color:var(--accent); font-weight:600; }
   button.accent:hover { background:#ffc04d; }
+  input:disabled { opacity:.8; }
   kbd { background:#0b0f13; border:1px solid var(--line); border-radius:6px; padding:0 7px; font-size:16px; }
   .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
   .hint { color:var(--soft); margin:8px 0 0; }
 
-  /* clip list */
   #clips { list-style:none; margin:10px 0 0; padding:0; }
   #clips li { display:flex; gap:8px; align-items:center; padding:7px 8px; border-radius:8px; cursor:pointer; word-break:break-all; }
   #clips li:hover { background:#242e38; }
@@ -34,27 +34,29 @@
   .dot.done { background:var(--ok); border-color:var(--ok); }
   #progress { color:var(--soft); }
 
-  /* stage */
   #drop { display:grid; place-items:center; text-align:center; min-height:46vh; border:2px dashed var(--line); border-radius:10px; padding:20px; }
   #drop.over { border-color:var(--accent); background:#202833; }
   video { width:100%; max-height:48vh; background:#000; border-radius:8px; display:none; }
   .time { font-size:32px; font-variant-numeric:tabular-nums; min-width:170px; }
+  .frameno { font-size:24px; font-variant-numeric:tabular-nums; color:var(--accent); }
   #timeline { position:relative; height:38px; margin-top:12px; background:#0b0f13; border:1px solid var(--line); border-radius:8px; cursor:pointer; overflow:hidden; }
   .ev { position:absolute; top:0; bottom:0; background:var(--event); opacity:.75; }
   .ev.trap { background:#a78bfa; }
-  .ev.none { background:#64748b; }
   #pendbar { position:absolute; top:0; bottom:0; background:var(--accent); opacity:.6; }
   #playhead { position:absolute; top:0; bottom:0; width:3px; background:#fff; }
   #pending { color:var(--accent); min-height:1.5em; margin:8px 0 0; }
+  #fpsLine { margin:8px 0 0; color:var(--soft); }
+  #fpsLine.exact { color:var(--ok); }
+  #fpsLine.warn { color:var(--accent); }
 
-  /* events table */
   table { width:100%; border-collapse:collapse; }
   th, td { text-align:left; padding:5px 3px; border-bottom:1px solid var(--line); vertical-align:middle; }
   th { color:var(--soft); font-weight:500; }
-  td input[type=number] { width:86px; padding:4px 6px; }
-  td input.notes { width:100%; min-width:80px; padding:4px 6px; }
-  td select { padding:4px 4px; max-width:150px; }
+  td input[type=number] { width:88px; padding:4px 6px; }
+  td input.notes { width:100%; min-width:70px; padding:4px 6px; }
+  td select { padding:4px 4px; max-width:140px; }
   td button { padding:2px 10px; }
+  .fno { display:block; color:var(--soft); font-size:16px; }
   #toast { min-height:1.5em; margin:8px 0 0; }
   #file-line { color:var(--soft); margin:6px 0 0; }
 </style>
@@ -66,7 +68,6 @@
 </header>
 
 <main>
-  <!-- 1. clips -->
   <aside class="panel">
     <h2>Clips</h2>
     <div class="row" style="margin-top:0">
@@ -79,7 +80,6 @@
     <ul id="clips"></ul>
   </aside>
 
-  <!-- 2. video -->
   <section class="panel">
     <div id="drop">
       <div>
@@ -91,10 +91,12 @@
     <div id="timeline" title="Click to jump"><div id="pendbar"></div><div id="playhead"></div></div>
     <div class="row">
       <span class="time" id="time">0.000 s</span>
+      <span class="frameno" id="frameno"></span>
       <button id="back">◀ frame</button><button id="fwd">frame ▶</button>
       <label>Speed <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
-      <label>FPS <input type="number" id="fps" value="30" min="1" max="240" step="0.01" style="width:90px"></label>
+      <label>FPS <input type="number" id="fps" value="30" min="1" max="240" step="0.01" style="width:96px"></label>
     </div>
+    <p id="fpsLine">No clip loaded</p>
     <div class="row">
       <button class="accent" id="startBtn"><kbd>L</kbd> lights start</button>
       <button class="accent" id="stopBtn"><kbd>O</kbd> lights stop</button>
@@ -102,10 +104,9 @@
       <button id="prevClip"><kbd>[</kbd> prev</button><button id="nextClip">next <kbd>]</kbd></button>
     </div>
     <p id="pending"></p>
-    <p class="hint"><kbd>Space</kbd> play/pause · <kbd>,</kbd> <kbd>.</kbd> or arrows: one frame · <kbd>Shift</kbd>+arrows: 1 s. Press <kbd>L</kbd> on the first flash and <kbd>O</kbd> on the last one; pick the kind first.</p>
+    <p class="hint"><kbd>Space</kbd> play/pause · <kbd>,</kbd> <kbd>.</kbd> or arrows: exactly one frame · <kbd>Shift</kbd>+arrows: 1 s. <kbd>L</kbd> on the first flashing frame, <kbd>O</kbd> on the last one (both frames are included).</p>
   </section>
 
-  <!-- 3. events + submit -->
   <aside class="panel">
     <h2>This clip</h2>
     <div class="row" style="margin-top:0">
@@ -121,16 +122,17 @@
 
     <h2 style="margin-top:22px">Submit</h2>
     <div class="row" style="margin-top:0">
-      <button class="accent" id="saveBtn">Save labels.csv</button>
-      <button id="copyBtn">Copy CSV</button>
+      <button class="accent" id="connectBtn">Connect data/ folder</button>
     </div>
+    <p class="hint">Pick the repo's <code>data</code> folder once. <code>labels.csv</code> and <code>labels.json</code> are then saved there after every change. Then run <code>push-labels</code> to send them to GitHub.</p>
     <div class="row">
-      <button id="openCsv">Open existing labels.csv</button>
+      <button id="downloadBtn">Download both files</button>
+      <button id="copyBtn">Copy CSV</button>
+      <button id="openCsv">Load labels.csv</button>
       <input type="file" id="csvIn" accept=".csv,text/csv" hidden>
     </div>
     <p id="toast"></p>
     <p id="file-line"></p>
-    <p class="hint">Everything is autosaved in this browser. Send the saved <code>labels.csv</code> to the team (it goes into <code>data/labels.csv</code>).</p>
   </aside>
 </main>
 
@@ -138,19 +140,22 @@
 const $ = id => document.getElementById(id);
 const v = $('v');
 const KINDS = ['active', 'trap-billboard', 'trap-turn-signal', 'trap-brake', 'trap-traffic-light', 'trap-amber-work', 'lights-off', 'other'];
-const STORE = 'pulse-labeler-v2';
+const STORE = 'pulse-labeler-v3';
 
-let clips = [];        // {name, url}
+let clips = [];        // {name, url, file}
 let cur = -1;
-let rows = [];         // {clip, split, start, end, kind, notes}; start/end are numbers or null
+let rows = [];         // {clip, split, start, end, kind, notes}; start/end = seconds or null
 let splits = {};       // clip -> 'tune' | 'test'
+let info = {};         // clip -> {fps, frames, duration, source: 'mp4-index'|'estimated', vfr}
+let tables = {};       // clip -> Float64Array of presentation times of every frame (this session)
 let pendingStart = null;
-let handle = null;     // File System Access handle when the user picked a save file
+let dir = null;        // data/ folder handle (File System Access API)
 
 KINDS.forEach(k => { const o = document.createElement('option'); o.textContent = k; $('kind').appendChild(o); });
 
 /* ---------- helpers ---------- */
 const fmt = t => (t === null || t === '' || t === undefined) ? '' : Number(t).toFixed(3);
+const r4 = t => Math.round(t * 1e4) / 1e4;
 const clipOf = () => clips[cur] ? clips[cur].name : '';
 function toast(msg, bad) { const t = $('toast'); t.style.color = bad ? 'var(--bad)' : 'var(--ok)'; t.textContent = msg; }
 function el(tag, props = {}, kids = []) {
@@ -159,18 +164,124 @@ function el(tag, props = {}, kids = []) {
 }
 function needClip() { if (!clipOf()) { toast('Open a clip first', true); return true; } return false; }
 
-/* ---------- persistence ---------- */
-function persist() { localStorage.setItem(STORE, JSON.stringify({ rows, splits })); autosaveFile(); }
-function restore() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); rows = s.rows || []; splits = s.splits || {}; } catch { }
+/* ---------- exact frame times from the MP4 index (no guessing) ---------- */
+/* mp4-start */
+function boxChildren(dv, s, e) {
+  const out = []; let o = s;
+  while (o + 8 <= e) {
+    let size = dv.getUint32(o), hdr = 8;
+    const type = String.fromCharCode(dv.getUint8(o + 4), dv.getUint8(o + 5), dv.getUint8(o + 6), dv.getUint8(o + 7));
+    if (size === 1) { size = Number(dv.getBigUint64(o + 8)); hdr = 16; } else if (size === 0) size = e - o;
+    if (size < hdr) break;
+    out.push({ type, s: o + hdr, e: o + size }); o += size;
+  }
+  return out;
+}
+const boxKid = (dv, b, t) => b ? boxChildren(dv, b.s, b.e).find(x => x.type === t) : undefined;
+
+async function readMoov(file) {
+  let off = 0;
+  while (off + 8 <= file.size) {
+    const h = new DataView(await file.slice(off, off + 16).arrayBuffer());
+    let size = h.getUint32(0), hdr = 8;
+    const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+    if (size === 1) { size = Number(h.getBigUint64(8)); hdr = 16; } else if (size === 0) size = file.size - off;
+    if (size < hdr) return null;
+    if (type === 'moov') return file.slice(off + hdr, off + size).arrayBuffer();
+    off += size;
+  }
+  return null;
 }
 
-/* ---------- CSV ---------- */
+/* Returns {pts: Float64Array (seconds, first frame = 0), count, fps, duration, vfr} or null. */
+async function indexVideo(file) {
+  try {
+    const buf = await readMoov(file); if (!buf) return null;
+    const dv = new DataView(buf);
+    for (const trak of boxChildren(dv, 0, buf.byteLength).filter(b => b.type === 'trak')) {
+      const mdia = boxKid(dv, trak, 'mdia'), hdlr = boxKid(dv, mdia, 'hdlr'), mdhd = boxKid(dv, mdia, 'mdhd');
+      if (!hdlr || !mdhd) continue;
+      const handler = String.fromCharCode(dv.getUint8(hdlr.s + 8), dv.getUint8(hdlr.s + 9), dv.getUint8(hdlr.s + 10), dv.getUint8(hdlr.s + 11));
+      if (handler !== 'vide') continue;
+      const timescale = dv.getUint32(mdhd.s + (dv.getUint8(mdhd.s) === 1 ? 20 : 12));
+      const stbl = boxKid(dv, boxKid(dv, mdia, 'minf'), 'stbl');
+      const stts = boxKid(dv, stbl, 'stts'), ctts = boxKid(dv, stbl, 'ctts');
+      if (!timescale || !stts) return null;
+      const dts = []; let t = 0;
+      const n = dv.getUint32(stts.s + 4);
+      for (let i = 0; i < n; i++) {
+        const count = dv.getUint32(stts.s + 8 + i * 8), delta = dv.getUint32(stts.s + 12 + i * 8);
+        for (let j = 0; j < count; j++) { dts.push(t); t += delta; }
+      }
+      if (dts.length < 2) return null;
+      const pts = dts.slice();
+      if (ctts) { // B-frames: presentation time = decode time + composition offset
+        const m = dv.getUint32(ctts.s + 4); let k = 0;
+        for (let i = 0; i < m; i++) {
+          const count = dv.getUint32(ctts.s + 8 + i * 8), off = dv.getInt32(ctts.s + 12 + i * 8);
+          for (let j = 0; j < count && k < pts.length; j++) pts[k++] += off;
+        }
+      }
+      const sorted = Float64Array.from(pts).sort();
+      const t0 = sorted[0];
+      for (let i = 0; i < sorted.length; i++) sorted[i] = (sorted[i] - t0) / timescale;
+      const diffs = []; for (let i = 1; i < sorted.length; i++) diffs.push(sorted[i] - sorted[i - 1]);
+      const ds = diffs.slice().sort((a, b) => a - b), med = ds[ds.length >> 1];
+      const duration = sorted[sorted.length - 1] + med;
+      const vfr = ds[ds.length - 1] > med * 1.5 || ds[0] < med * 0.67;
+      return { pts: sorted, count: sorted.length, fps: vfr ? sorted.length / duration : 1 / med, duration, vfr };
+    }
+  } catch (e) { /* not a plain MP4: caller falls back */ }
+  return null;
+}
+/* mp4-end */
+
+/* index of the frame being shown at time t (last frame whose time <= t) */
+function floorIdx(p, t) {
+  let lo = 0, hi = p.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (p[mid] <= t + 1e-4) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+function nearestIdx(p, t) {
+  const i = floorIdx(p, t);
+  return (i + 1 < p.length && Math.abs(p[i + 1] - t) < Math.abs(p[i] - t)) ? i + 1 : i;
+}
+/* frame number of a time stamp in a clip (exact if its table is loaded, else from fps) */
+function frameOf(clip, t) {
+  if (t === null) return null;
+  if (tables[clip]) return nearestIdx(tables[clip], t);
+  return info[clip] && info[clip].fps ? Math.round(t * info[clip].fps) : null;
+}
+const curTable = () => tables[clipOf()] || null;
+function snapTime() { const p = curTable(); return p ? p[floorIdx(p, v.currentTime)] : v.currentTime; }
+
+/* ---------- persistence ---------- */
+function persist() { localStorage.setItem(STORE, JSON.stringify({ rows, splits, info })); autosaveFiles(); }
+function restore() {
+  try { const s = JSON.parse(localStorage.getItem(STORE)); rows = s.rows || []; splits = s.splits || {}; info = s.info || {}; } catch { }
+}
+
+/* ---------- export: CSV (the contract) + JSON (frames, fps, per clip) ---------- */
 const esc = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : String(s);
+const num4 = t => (t === null ? '' : r4(t).toFixed(4));
+function sortedRows() { return [...rows].sort((a, b) => a.clip.localeCompare(b.clip) || (a.start ?? -1) - (b.start ?? -1)); }
 function toCsv() {
-  const sorted = [...rows].sort((a, b) => a.clip.localeCompare(b.clip) || (a.start ?? -1) - (b.start ?? -1));
   return ['clip,split,event_start_s,event_end_s,kind,notes',
-    ...sorted.map(r => [r.clip, r.split, fmt(r.start), fmt(r.end), r.kind, r.notes].map(esc).join(','))].join('\n') + '\n';
+    ...sortedRows().map(r => [r.clip, r.split, num4(r.start), num4(r.end), r.kind, r.notes].map(esc).join(','))].join('\n') + '\n';
+}
+function toJson() {
+  const out = { version: 1, generated_at: new Date().toISOString(),
+    note: 'Times in seconds from the first frame. start_frame/end_frame are 0-based and BOTH included.', clips: {} };
+  for (const r of sortedRows()) {
+    const i = info[r.clip] || {};
+    const c = out.clips[r.clip] ||= { split: r.split, fps: i.fps ? r4(i.fps) : null, frame_count: i.frames ?? null,
+      duration_s: i.duration ? r4(i.duration) : null, fps_source: i.source ?? null, variable_frame_rate: !!i.vfr,
+      no_event: false, events: [] };
+    if (r.start === null) { c.no_event = true; c.no_event_kind = r.kind; if (r.notes) c.notes = r.notes; continue; }
+    c.events.push({ kind: r.kind, start_s: r4(r.start), end_s: r4(r.end ?? r.start),
+      start_frame: frameOf(r.clip, r.start), end_frame: frameOf(r.clip, r.end ?? r.start), notes: r.notes });
+  }
+  return JSON.stringify(out, null, 2) + '\n';
 }
 function parseCsv(text) {
   const out = []; let row = [], cell = '', q = false;
@@ -197,33 +308,37 @@ function importCsv(text) {
   return names.size;
 }
 
-/* ---------- saving ---------- */
-async function writeHandle() {
-  const w = await handle.createWritable(); await w.write(toCsv()); await w.close();
+/* ---------- saving into the repo's data/ folder ---------- */
+async function writeFile(name, text) {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(text); await w.close();
 }
-async function autosaveFile() { if (handle) { try { await writeHandle(); } catch { handle = null; $('file-line').textContent = ''; } } }
-async function save() {
-  if (!rows.length) { toast('Nothing to save yet', true); return; }
-  if (window.showSaveFilePicker) {
-    try {
-      if (!handle) handle = await showSaveFilePicker({ suggestedName: 'labels.csv', types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }] });
-      await writeHandle();
-      $('file-line').textContent = 'Saving to: ' + handle.name + ' (updates after every change)';
-      toast('Saved ' + handle.name); return;
-    } catch (e) { if (e.name === 'AbortError') return; handle = null; }
-  }
-  const a = el('a', { href: URL.createObjectURL(new Blob([toCsv()], { type: 'text/csv' })), download: 'labels.csv' });
-  a.click(); toast('labels.csv downloaded');
+let saving = Promise.resolve();
+function autosaveFiles() {
+  if (!dir || !rows.length) return;
+  saving = saving.then(async () => {
+    try { await writeFile('labels.csv', toCsv()); await writeFile('labels.json', toJson()); }
+    catch { dir = null; $('file-line').textContent = ''; toast('Lost access to the data folder, connect it again', true); }
+  });
 }
-async function openCsv() {
+async function connect() {
+  if (!window.showDirectoryPicker) { toast('Use Chrome or Edge to save into a folder, or use "Download both files"', true); return; }
   try {
-    if (window.showOpenFilePicker) {
-      [handle] = await showOpenFilePicker({ types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }] });
-      const n = importCsv(await (await handle.getFile()).text());
-      $('file-line').textContent = 'Saving to: ' + handle.name + ' (updates after every change)';
-      toast('Loaded labels for ' + n + ' clips');
-    } else $('csvIn').click();
+    dir = await showDirectoryPicker({ mode: 'readwrite' });
+    let loaded = 0;
+    try { const f = await (await dir.getFileHandle('labels.csv')).getFile(); const text = await f.text(); if (text.trim()) loaded = importCsv(text); } catch { }
+    $('file-line').textContent = 'Saving to folder: ' + dir.name + '/ (labels.csv + labels.json, after every change)';
+    toast(loaded ? 'Connected. Loaded labels for ' + loaded + ' clips' : 'Connected');
+    if (rows.length) autosaveFiles();
   } catch (e) { if (e.name !== 'AbortError') toast(e.message, true); }
+}
+function download(name, text, type) {
+  el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }).click();
+}
+function downloadBoth() {
+  if (!rows.length) { toast('Nothing to save yet', true); return; }
+  download('labels.csv', toCsv(), 'text/csv'); setTimeout(() => download('labels.json', toJson(), 'application/json'), 300);
+  toast('Downloaded labels.csv and labels.json. Move them into the data/ folder');
 }
 
 /* ---------- clips ---------- */
@@ -233,29 +348,56 @@ function addFiles(list) {
   const known = new Set(clips.map(c => c.name));
   vids.sort((a, b) => a.name.localeCompare(b.name)).forEach(f => {
     const name = f.name.replace(/\.[^.]+$/, '');
-    if (!known.has(name)) clips.push({ name, url: URL.createObjectURL(f) });
+    if (!known.has(name)) clips.push({ name, url: URL.createObjectURL(f), file: f });
   });
   if (cur < 0) selectClip(0); else renderClips();
 }
-function selectClip(i) {
+async function selectClip(i) {
   if (i < 0 || i >= clips.length) return;
   cur = i; pendingStart = null; setPending();
-  v.src = clips[i].url; v.style.display = 'block'; $('drop').style.display = 'none';
-  $('split').value = splits[clipOf()] || 'tune';
-  $('clipName').textContent = 'Clip: ' + clipOf();
-  estimateFps(); render();
+  const c = clips[i];
+  v.src = c.url; v.style.display = 'block'; $('drop').style.display = 'none';
+  $('split').value = splits[c.name] || 'tune';
+  $('clipName').textContent = 'Clip: ' + c.name;
+  render();
+  if (!tables[c.name]) {
+    $('fpsLine').className = ''; $('fpsLine').textContent = 'Reading frame index…';
+    const idx = await indexVideo(c.file);
+    if (idx) {
+      tables[c.name] = idx.pts;
+      info[c.name] = { fps: idx.fps, frames: idx.count, duration: idx.duration, source: 'mp4-index', vfr: idx.vfr };
+      persist();
+    } else if (clipOf() === c.name) estimateFps(c.name);
+  }
+  if (clipOf() === c.name) { showFps(); drawTimeline(); tick(); }
 }
-function estimateFps() {
+/* fallback for files we cannot index (e.g. WebM): measure from real frame callbacks */
+function estimateFps(name) {
+  info[name] = { fps: info[name]?.fps || 30, frames: null, duration: v.duration || null, source: 'estimated', vfr: false };
   if (!('requestVideoFrameCallback' in v)) return;
   let last = null; const d = [];
   const cb = (_, m) => {
+    if (clipOf() !== name) return;
     if (last !== null && m.mediaTime > last) d.push(m.mediaTime - last);
     last = m.mediaTime;
     if (d.length < 9) v.requestVideoFrameCallback(cb);
-    else $('fps').value = (1 / d.sort((a, b) => a - b)[4]).toFixed(2);
+    else { info[name].fps = 1 / d.sort((a, b) => a - b)[4]; persist(); showFps(); }
   };
   v.requestVideoFrameCallback(cb);
-  v.play().then(() => setTimeout(() => v.pause(), 450)).catch(() => { });
+  v.play().then(() => setTimeout(() => v.pause(), 600)).catch(() => { });
+}
+function showFps() {
+  const i = info[clipOf()], line = $('fpsLine'), box = $('fps');
+  if (!i) { line.className = ''; line.textContent = 'No clip loaded'; box.disabled = false; return; }
+  box.value = (i.fps || 30).toFixed(2);
+  if (i.source === 'mp4-index') {
+    box.disabled = true;
+    line.className = i.vfr ? 'warn' : 'exact';
+    line.textContent = (i.vfr ? 'Variable frame rate: average ' : 'Exact: ') + i.fps.toFixed(2) + ' fps · ' + i.frames + ' frames · ' + i.duration.toFixed(2) + ' s (read from the file' + (i.vfr ? ', every frame time is exact' : '') + ')';
+  } else {
+    box.disabled = false; line.className = 'warn';
+    line.textContent = 'Estimated ≈' + (i.fps || 30).toFixed(2) + ' fps (could not read the file index). Set FPS by hand if it is wrong.';
+  }
 }
 
 /* ---------- labeling ---------- */
@@ -264,14 +406,11 @@ function addRow(start, end, notes = '') {
   rows.push({ clip: c, split: splits[c] || 'tune', start, end, kind: $('kind').value, notes });
   persist(); render();
 }
-function markStart() {
-  if (needClip()) return;
-  pendingStart = v.currentTime; setPending();
-}
+function markStart() { if (needClip()) return; pendingStart = snapTime(); setPending(); }
 function markStop() {
   if (needClip()) return;
-  if (pendingStart === null) { toast('Press L at the first flash first', true); return; }
-  addRow(pendingStart, Math.max(v.currentTime, pendingStart)); pendingStart = null; setPending(); toast('Event saved');
+  if (pendingStart === null) { toast('Press L at the first flashing frame first', true); return; }
+  addRow(pendingStart, Math.max(snapTime(), pendingStart)); pendingStart = null; setPending(); toast('Event saved');
 }
 function noEvent() {
   if (needClip()) return;
@@ -279,15 +418,21 @@ function noEvent() {
   addRow(null, null, ''); toast('Marked: no event in this clip');
 }
 function setPending() {
-  $('pending').textContent = pendingStart === null ? '' : 'Lights started at ' + fmt(pendingStart) + ' s. Press O when they stop.';
+  $('pending').textContent = pendingStart === null ? '' : 'Lights started at ' + fmt(pendingStart) + ' s (frame ' + frameOf(clipOf(), pendingStart) + '). Press O on the last flashing frame.';
   drawTimeline();
 }
-function step(frames) { v.pause(); v.currentTime = Math.max(0, v.currentTime + frames / Number($('fps').value || 30)); }
+function step(n) {
+  v.pause();
+  const p = curTable();
+  if (p) {
+    const j = Math.min(p.length - 1, Math.max(0, floorIdx(p, v.currentTime) + n));
+    const gap = j + 1 < p.length ? p[j + 1] - p[j] : (p[j] - p[Math.max(0, j - 1)]);
+    v.currentTime = p[j] + gap / 4; // inside frame j, away from the edges
+  } else v.currentTime = Math.max(0, v.currentTime + n / Number($('fps').value || 30));
+}
 
 /* ---------- rendering ---------- */
-function render() {
-  renderClips(); renderRows(); drawTimeline();
-}
+function render() { renderClips(); renderRows(); drawTimeline(); }
 function renderClips() {
   const done = new Set(rows.map(r => r.clip));
   const ul = $('clips'); ul.innerHTML = '';
@@ -303,10 +448,12 @@ function renderRows() {
   const mine = rows.map((r, idx) => ({ r, idx })).filter(x => x.r.clip === clipOf());
   $('emptyRows').style.display = mine.length ? 'none' : 'block';
   mine.forEach(({ r, idx }) => {
-    const numIn = key => {
-      const i = el('input', { type: 'number', step: '0.01', min: '0', value: r[key] === null ? '' : r[key].toFixed(2) });
-      i.onchange = () => { r[key] = i.value === '' ? null : Number(i.value); persist(); drawTimeline(); };
-      return i;
+    const cell = key => {
+      const f = el('span', { className: 'fno' });
+      const show = () => { f.textContent = r[key] === null ? '' : 'frame ' + frameOf(r.clip, r[key]); };
+      const i = el('input', { type: 'number', step: '0.001', min: '0', value: r[key] === null ? '' : r[key].toFixed(3) });
+      i.onchange = () => { r[key] = i.value === '' ? null : Number(i.value); show(); persist(); drawTimeline(); };
+      show(); return el('td', {}, [i, f]);
     };
     const kind = el('select'); KINDS.forEach(k => kind.appendChild(el('option', { textContent: k, selected: k === r.kind })));
     kind.onchange = () => { r.kind = kind.value; persist(); drawTimeline(); };
@@ -315,8 +462,8 @@ function renderRows() {
     const del = el('button', { textContent: '✕', title: 'Delete' });
     del.onclick = () => { rows.splice(idx, 1); persist(); render(); };
     const go = el('button', { textContent: '▶', title: 'Jump to start' });
-    go.onclick = () => { if (r.start !== null) v.currentTime = r.start; };
-    body.appendChild(el('tr', {}, [el('td', {}, [numIn('start')]), el('td', {}, [numIn('end')]), el('td', {}, [kind]), el('td', {}, [notes]), el('td', {}, [go, del])]));
+    go.onclick = () => { if (r.start !== null) v.currentTime = r.start + 1e-3; };
+    body.appendChild(el('tr', {}, [cell('start'), cell('end'), el('td', {}, [kind]), el('td', {}, [notes]), el('td', {}, [go, del])]));
   });
 }
 function drawTimeline() {
@@ -333,7 +480,9 @@ function drawTimeline() {
   else { p.style.display = 'block'; p.style.left = pendingStart / d * 100 + '%'; p.style.width = Math.max((v.currentTime - pendingStart) / d * 100, 0.3) + '%'; }
 }
 function tick() {
-  $('time').textContent = fmt(v.currentTime) + ' s';
+  const p = curTable();
+  $('time').textContent = fmt(p ? p[floorIdx(p, v.currentTime)] : v.currentTime) + ' s';
+  $('frameno').textContent = p ? 'frame ' + floorIdx(p, v.currentTime) + ' / ' + (p.length - 1) : '';
   const d = v.duration || 0; $('playhead').style.left = d ? v.currentTime / d * 100 + '%' : '0';
   if (pendingStart !== null) drawTimeline();
 }
@@ -345,17 +494,19 @@ v.addEventListener('error', () => toast('This browser cannot play this video. Us
 $('timeline').onclick = e => { const b = $('timeline').getBoundingClientRect(); if (v.duration) v.currentTime = (e.clientX - b.left) / b.width * v.duration; };
 $('speed').onchange = () => v.playbackRate = Number($('speed').value);
 v.addEventListener('play', () => v.playbackRate = Number($('speed').value));
+$('fps').onchange = () => { const i = info[clipOf()]; if (i && i.source !== 'mp4-index') { i.fps = Number($('fps').value) || 30; persist(); showFps(); } };
 $('split').onchange = () => { const c = clipOf(); if (!c) return; splits[c] = $('split').value; rows.forEach(r => { if (r.clip === c) r.split = splits[c]; }); persist(); render(); };
 $('pickFolder').onclick = () => $('folderIn').click();
 $('pickFiles').onclick = () => $('filesIn').click();
 $('folderIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 $('filesIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 $('csvIn').onchange = async e => { try { toast('Loaded labels for ' + importCsv(await e.target.files[0].text()) + ' clips'); } catch (x) { toast(x.message, true); } e.target.value = ''; };
+$('openCsv').onclick = () => $('csvIn').click();
 $('back').onclick = () => step(-1); $('fwd').onclick = () => step(1);
 $('startBtn').onclick = markStart; $('stopBtn').onclick = markStop; $('noEventBtn').onclick = noEvent;
 $('prevClip').onclick = () => selectClip(cur - 1); $('nextClip').onclick = () => selectClip(cur + 1);
-$('saveBtn').onclick = save; $('openCsv').onclick = openCsv;
-$('copyBtn').onclick = () => navigator.clipboard.writeText(toCsv()).then(() => toast('CSV copied'), () => toast('Copy failed, use Save', true));
+$('connectBtn').onclick = connect; $('downloadBtn').onclick = downloadBoth;
+$('copyBtn').onclick = () => navigator.clipboard.writeText(toCsv()).then(() => toast('CSV copied'), () => toast('Copy failed, use Download', true));
 
 const drop = $('drop');
 ['dragover', 'dragenter'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));

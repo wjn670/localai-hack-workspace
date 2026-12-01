@@ -20,3 +20,4 @@ Examples:
 12:30  A  [avoid]  Never quote numbers from clips we tuned on, never invent statistics
 12:15  frontend  [feature]  Labeling tool ready (frontend/labeler/index.html): L/O keys, frame step, CSV export for data/labels.csv
 12:40  frontend  [feature]  Labeler v2: open a folder of clips, timeline with events, autosave to data/labels.csv, progress per clip
+12:55  frontend  [feature]  Labeler is frame-exact (real fps + frame numbers read from the file) and exports labels.csv + labels.json to data/ for GitHub

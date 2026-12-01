@@ -98,7 +98,7 @@ class Overlay:
             for v in suspects:
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
-            name = v.vehicle_type.upper().replace("FIRETRUCK", "FIRE TRUCK") if v.vehicle_type else "EMERGENCY"
+            name = "EMERGENCY"  # the vehicle type stays in the debug JSON only, not on the video
             detail = "%s %d%%" % (name, round(v.confidence * 100))
             if v.flash_hz > 0:
                 detail += " | %.1f Hz %s" % (v.flash_hz, "/".join(v.colors))

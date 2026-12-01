@@ -136,9 +136,31 @@ run_one() {
   python3 backend/dlstreamer/vs_labels.py "outputs/gst/$name.debug.jsonl" 2>&1 | tee -a "$report"
   echo "report: $report   video: $video"
   play "$video"
+  [ "$PUSH" = 1 ] && push_results "$name" 2>&1 | tee -a "$report"
+  if [ "$UPLOAD" = 1 ]; then  # videos for D's review: shared /outputs/ folder, never git
+    bash backend/dlstreamer/upload.sh outputs/gst "$name" 2>&1 | tee -a "$report"
+  fi
   RESULT="$(printf '%s   (logic %s)\nExpected:  %s\n%s\n%s' "$name" "${LOGIC%%,*}" "${want:-not in data/clips.md}" \
     "$(grep -E '^(DL Streamer: |alerts [AB]|SAME|DIFFERENT)' "$report")" \
     "$(sed -n '/^ours:/,$p' "$report")")"
+}
+
+# The JSON results go into git (results/dlstreamer/) so C's scorer can read them:
+#   python3 eval/score.py --outputs results/dlstreamer
+# Only these two files are committed; the commit names the logic version they came from.
+push_results() {
+  local name="$1" dir=results/dlstreamer
+  mkdir -p "$dir"
+  cp "outputs/gst/$name.jsonl" "outputs/gst/$name.debug.jsonl" "$dir/" || return
+  git add "$dir/$name.jsonl" "$dir/$name.debug.jsonl"
+  if git diff --cached --quiet -- "$dir"; then
+    echo "results: unchanged, nothing to push"
+    return
+  fi
+  git commit -q -m "B: DL Streamer results for $name (logic ${LOGIC%%,*})" -- "$dir/$name.jsonl" "$dir/$name.debug.jsonl" \
+    && git pull --rebase -q && git push -q \
+    && echo "results: pushed $dir/$name.jsonl (+ .debug.jsonl)" \
+    || echo "results: commit or push failed, files are in $dir/ (push them later with git push)" >&2
 }
 
 # Keeps every result + your note in outputs/feedback.md: send that file to A.
@@ -157,6 +179,10 @@ LOGIC="$(git log -1 --date=format:'%d.%m %H:%M' --format='%h, %cd: %s' -- ai con
 echo "logic (ai/ + config/): $LOGIC"
 COMPARE="$(grep -s '^EVD_TRY_COMPARE=' .env | cut -d= -f2-)"
 COMPARE="${COMPARE:-0}"
+UPLOAD="$(grep -s '^EVD_TRY_UPLOAD=' .env | cut -d= -f2-)"
+UPLOAD="${UPLOAD:-1}"
+PUSH="$(grep -s '^EVD_TRY_PUSH=' .env | cut -d= -f2-)"
+PUSH="${PUSH:-1}"
 EVD_OVERLAY="$(grep -s '^EVD_OVERLAY=' .env | cut -d= -f2-)"
 export EVD_OVERLAY
 
@@ -169,8 +195,10 @@ fi
 
 # What the annotated videos show (read by backend/app/overlay.py). Asked once, remembered in .env.
 overlay_options() {
-  local saved on suspect=FALSE idle=FALSE lightbar=TRUE compare=FALSE chosen rc min=30
+  local saved on suspect=FALSE idle=FALSE lightbar=TRUE compare=FALSE upload=FALSE push=FALSE chosen rc min=30
   [ "$COMPARE" = 1 ] && compare=TRUE
+  [ "$UPLOAD" = 1 ] && upload=TRUE
+  [ "$PUSH" = 1 ] && push=TRUE
   saved="$(grep -s '^EVD_OVERLAY=' .env | cut -d= -f2-)"
   if [ -n "$saved" ]; then
     [[ ",$saved," == *",suspect=1,"* ]] && suspect=TRUE
@@ -186,10 +214,14 @@ overlay_options() {
       "$suspect" suspect "SUSPECT boxes (amber: maybe a flashing light, not yet confirmed)" \
       "$idle" idle "Grey boxes on every vehicle the detector sees" \
       "$lightbar" lightbar "Lightbar box (cyan) and the light pulse graph" \
-      "$compare" compare "Also run the OpenCV version and compare (about 2x slower)" 2>/dev/null)"
+      "$compare" compare "Also run the OpenCV version and compare (about 2x slower)" \
+      "$push" push "Push the JSON results to git, results/dlstreamer/ (for C's scorer)" \
+      "$upload" upload "Upload the videos + JSON to the shared /outputs/ folder (for D's review)" 2>/dev/null)"
     rc=$?
     if [ $rc -eq 0 ]; then
-      suspect=FALSE; idle=FALSE; lightbar=FALSE; compare=FALSE
+      suspect=FALSE; idle=FALSE; lightbar=FALSE; compare=FALSE; upload=FALSE; push=FALSE
+      [[ ",$chosen," == *",upload,"* ]] && upload=TRUE
+      [[ ",$chosen," == *",push,"* ]] && push=TRUE
       [[ ",$chosen," == *",suspect,"* ]] && suspect=TRUE
       [[ ",$chosen," == *",idle,"* ]] && idle=TRUE
       [[ ",$chosen," == *",lightbar,"* ]] && lightbar=TRUE
@@ -202,10 +234,13 @@ overlay_options() {
   fi
   EVD_OVERLAY="suspect=$([ $suspect = TRUE ] && echo 1 || echo 0),suspect_min=$(awk -v v="$min" 'BEGIN {printf "%.2f", v / 100}'),idle=$([ $idle = TRUE ] && echo 1 || echo 0),lightbar=$([ $lightbar = TRUE ] && echo 1 || echo 0)"
   COMPARE="$([ $compare = TRUE ] && echo 1 || echo 0)"
+  UPLOAD="$([ $upload = TRUE ] && echo 1 || echo 0)"
+  PUSH="$([ $push = TRUE ] && echo 1 || echo 0)"
   export EVD_OVERLAY
-  { grep -sv '^EVD_OVERLAY=\|^EVD_TRY_COMPARE=' .env; echo "EVD_OVERLAY=$EVD_OVERLAY"; echo "EVD_TRY_COMPARE=$COMPARE"; } \
-    > .env.tmp && mv .env.tmp .env
-  echo "overlay: $EVD_OVERLAY   compare with OpenCV: $COMPARE"
+  { grep -sv '^EVD_OVERLAY=\|^EVD_TRY_COMPARE=\|^EVD_TRY_UPLOAD=\|^EVD_TRY_PUSH=' .env
+    echo "EVD_OVERLAY=$EVD_OVERLAY"; echo "EVD_TRY_COMPARE=$COMPARE"
+    echo "EVD_TRY_UPLOAD=$UPLOAD"; echo "EVD_TRY_PUSH=$PUSH"; } > .env.tmp && mv .env.tmp .env
+  echo "overlay: $EVD_OVERLAY   compare: $COMPARE   push JSON: $PUSH   upload to share: $UPLOAD"
 }
 
 overlay_options

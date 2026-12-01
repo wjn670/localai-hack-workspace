@@ -38,7 +38,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | 1.3 | DL Streamer pipeline calling `ai/evd` via `gvapython`, FPS overlay, H.264 out | B | todo | same JSONL as `run_dev.py` on one clip |
 | 1.4 | `./run.sh <mp4>` on the Intel laptop, never crashes on a bad frame | B | todo | runs on 3 different clips |
 | 1.5 | Labels for all clips, tune/test split | D | todo | `data/labels.csv` complete |
-| 1.6 | `eval/score.py`: F1, FPR, TTAL per clip and total, tune vs test | C | todo | prints a table for 3 clips |
+| 1.6 | `eval/score.py`: F1, FPR, TTAL per clip and total, tune vs test | C | done | prints a table for 3 clips (CLI + static app eval/app/index.html) |
 | 1.7 | Demo viewer v1: video + JSON timeline + alert bar | C | todo | plays a mock and a real output |
 
 ## Gate 2: quality + innovation (H8-H16)

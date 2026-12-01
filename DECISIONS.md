@@ -20,3 +20,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 13:40  A  Synthetic clips (ai/tools/make_synthetic.py) with known answer + replayed boxes = tests without data. Real clips still needed for tuning.
 13:40  A  OpenVINO yolo11n model committed (5 MB) so B and C can run without installing torch. Tagged model_type yolo_v11 for gvadetect.
 13:44  D  Expanded data/clips.md to 24 verified clips (16 tune, 8 test) covering all required traps (hazards, amber beacons, night billboards, traffic lights, brake lights, lights-off) + fire engine + stationary ambulance.
+16:25  C  eval/score.py (CLI) + eval/app/index.html (static scorer, same logic, parity-tested). Frame times from debug t, else MP4 pts; positives = active events inclusive; pitch numbers from test split only.

@@ -1,7 +1,7 @@
 # Clips (D). Videos live in the shared Drive folder, never in git.
 
 URLs verified in YouTube (2026-12-01). Timestamps are approximate: **D confirms exact start/end frames in the Pulse Labeler
-before locking.** `Name` = exact `.mp4` filename in Drive (without `.mp4`). Split: **16 `tune` / 8 `test`** (`test` is locked, nobody tunes on it).
+before locking.** `Name` = exact `.mp4` filename in Drive (without `.mp4`). Split: **24 `tune` / 12 `test`** (`test` is locked, nobody tunes on it).
 
 | Name | URL | What happens | Expected result | Split |
 |---|---|---|---|---|
@@ -29,6 +29,18 @@ before locking.** `Name` = exact `.mp4` filename in Drive (without `.mp4`). Spli
 | trap_rain_traffic_lights | https://www.youtube.com/watch?v=Ae8MejLooLg | Rainy intersection with glowing red/amber overhead traffic lights (18 s) | NO ALERT (traffic lights) | test |
 | trap_recovery_truck_roadworks | https://www.youtube.com/watch?v=70n_p_EPts0 | UK, flatbed recovery truck + roadworks red signals (16 s) | NO ALERT (roadworks) | tune |
 | trap_brakelights_roadworks | https://www.youtube.com/watch?v=g5WNclo-FCY | Roadworks queue, bright brake lights, temporary signals (1:27) | NO ALERT (brake lights) | tune |
+| pl_straz_pozarna_czolowka | https://www.youtube.com/watch?v=gPrtAQKYF1E | Polish narrow road, fire engine with active blue lights oncoming head-on (38 s) | ALERT (blue only, approaching) | tune |
+| pl_policja_skrzyzowanie | https://www.youtube.com/watch?v=3Da18SFfPdg | Polish intersection, police cruiser with active blue lights swerves around car (54 s) | ALERT (blue only) | test |
+| pl_policja_nieoznakowane_bmw | https://www.youtube.com/watch?v=8skisYT04Io | Polish S5 highway, unmarked police BMW activates concealed blue strobes and pulls ahead (59 s) | ALERT (unmarked car, blue strobes, receding) | tune |
+| us_lasvegas_firetruck_code3 | https://www.youtube.com/watch?v=SXRL_azG07E | Wide-angle Vantrue 4K dashcam, Las Vegas fire truck running Code 3 red/white lights (15 s) | ALERT (fire truck, 4K fisheye) | test |
+| us_firetruck_lights_no_siren | https://www.youtube.com/watch?v=ObHHIzlF_ks | Intersection, fire engine approaches with flashing red/white lights ON and siren OFF (42 s) | ALERT (lights only, no siren) | tune |
+| us_chp_highway_pullover | https://www.youtube.com/watch?v=5S88L_OlNPQ | Highway dashcam, CHP police cruiser activates red/blue lights to pursue speeder ahead (46 s) | ALERT (approaching -> receding) | tune |
+| snow_ambulance_yielding | https://www.youtube.com/watch?v=b94V1dOfk5w | Winter snow-covered road, yielding to approaching ambulance with active flashing lights (31 s) | ALERT (snow/winter glare) | tune |
+| trap_firetruck_lights_off | https://www.youtube.com/watch?v=r3UTozBnhAQ | Intersection dashcam, red fire truck crosses red light with emergency lights OFF (15 s) | NO ALERT (lights off) | test |
+| trap_seattle_dark_tunnel | https://www.youtube.com/watch?v=BtMWpwsRuys | Driving through dark Seattle highway tunnel with repeating overhead lights and exit glare (1:00) | NO ALERT (tunnel repeating lights) | tune |
+| trap_night_headlight_glare | https://www.youtube.com/watch?v=bPy2LbixpYw | Night 60 FPS Viofo dashcam, bright oncoming headlight glare and road reflections (30 s) | NO ALERT (60 FPS + night glare) | test |
+| trap_flashing_yellow_turn | https://www.youtube.com/watch?v=yCLim12gtPw | Intersection with flashing yellow left-turn traffic arrow and waiting car blinker (17 s) | NO ALERT (flashing yellow signal + turn signal) | tune |
+| trap_school_bus_red_lights | https://www.youtube.com/watch?v=pCu8hGFHlBY | Stopped near yellow school bus with alternating flashing red stop-arm warning lights (26 s) | NO ALERT (school bus stop lights) | tune |
 
 ## Remaining manual step (D)
 - Download H.264 `.mp4` files named `<Name>.mp4` into the shared Drive folder, confirm expected results by eye, and label exact frames into `data/labels.csv` (`data/labels/<Name>.json`).

@@ -10,6 +10,8 @@ downloaded from the team share (once). One browser page (backend/dlstreamer/revi
 through all of them: "Save" sends your marks and shows the next clip.
 Marks go to results/feedback/ on the `backend` branch, whatever branch you are on: your own files
 and branch are not touched. C and D have different clips; a clip that already has marks is skipped.
+Round 2: once round 1 is done, the same clips come again with the newest logic (NEW_LOGIC), whose
+results live in results/review/<logic>/ on the backend branch. Its alerts are fewer: mark them again.
 Stop any time with Ctrl+C, run again to continue. Needs only Python and git.
 """
 from __future__ import annotations
@@ -38,6 +40,10 @@ POOL = {"trap_sequential_workzone_lamps", "us_freeway_moveover_fail", "us_firetr
         "us_newark_firetrucks_roadside", "pl_policja_kia_roadside", "au_ambulance_freeway", "lowq_de_rtw_autobahn",
         "uk_fire_engine_m48", "us_firetruck_far_intersection", "uk_paisley_fire_engine",
         "trap_red_light_brake_lights", "trap_cayman_night_roadworks", "trap_night_overpass_signals"}
+# Round 2: the same clips with the newest logic (crop stabilisation + bonnet rule), replayed on the
+# same vehicle boxes (ai/tools/replay_sweep.py), so the marks of both rounds compare directly.
+NEW_LOGIC = "fb10f26"  # on origin/sync
+NEW_RESULTS = "results/review/%s" % NEW_LOGIC  # on origin/backend
 MARKS = "results/feedback"  # on the backend branch
 LOCAL = ROOT / "outputs" / "label"  # not in git: downloads of A's results and your marks
 # Tune clips only (test clips are locked), split so both get about the same number of alerts.
@@ -73,15 +79,22 @@ def output(*args: str, env: dict = None) -> str:
 
 
 def sent_clips() -> set:
-    """Clips that already have marks from anyone, on the backend branch or on this computer."""
+    """(clip, logic) that already have marks from anyone, on the backend branch or on this computer."""
     names = git("ls-tree", "--name-only", "origin/backend", MARKS + "/").stdout.decode().split()
     names += [path.name for path in LOCAL.glob("*/*.json")]
-    return {Path(name).name.split("__")[0] for name in names}
+    pairs = [Path(name).stem.split("__", 1) for name in names if "__" in name]
+    return {(clip, logic if logic == NEW_LOGIC else LOGIC) for clip, logic in pairs}  # older logic = round 1
+
+
+def round_two() -> set:
+    """Clips that have results of the newest logic."""
+    names = git("ls-tree", "--name-only", "origin/backend", NEW_RESULTS + "/").stdout.decode().split()
+    return {Path(name).name.split(".")[0] for name in names}
 
 
 def send(path: Path, who: str) -> bool:
     """Adds one file to the backend branch on GitHub without touching your branch or files."""
-    clip = path.name.split("__")[0]
+    clip, logic = path.stem.split("__", 1)
     index = {"GIT_INDEX_FILE": str(LOCAL / "send.index")}
     error = ""
     for _ in range(4):  # someone else may push at the same moment: try again on top of theirs
@@ -93,7 +106,7 @@ def send(path: Path, who: str) -> bool:
             output("update-index", "--add", "--cacheinfo", "100644,%s,%s/%s" % (blob, MARKS, path.name), env=index)
             tree = output("write-tree", env=index)
             commit = output("commit-tree", tree, "-p", base, "-m",
-                            "%s: review marks for %s (logic %s)" % (who, clip, LOGIC))
+                            "%s: review marks for %s (logic %s)" % (who, clip, logic))
             output("push", "origin", commit + ":refs/heads/backend")
         except RuntimeError as problem:
             error = str(problem)
@@ -143,12 +156,15 @@ def video(clip: str) -> Path:
     return path
 
 
-def alerts_file(clip: str) -> Path:
-    where = "%s:results/label_pool" % POOL_COMMIT if clip in POOL else "%s:results/latest/clips" % RESULTS_COMMIT
+def alerts_file(clip: str, logic: str) -> Path:
+    if logic == NEW_LOGIC:
+        where = "origin/backend:" + NEW_RESULTS
+    else:
+        where = "%s:results/label_pool" % POOL_COMMIT if clip in POOL else "%s:results/latest/clips" % RESULTS_COMMIT
     packed = git("show", "%s/%s.debug.jsonl.gz" % (where, clip))
     if packed.returncode:
-        sys.exit("Cannot read A's results for %s. Run: git fetch origin" % clip)
-    path = LOCAL / (clip + ".debug.jsonl")
+        sys.exit("Cannot read the results for %s. Run: git fetch origin" % clip)
+    path = LOCAL / ("%s__%s.debug.jsonl" % (clip, logic))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(gzip.decompress(packed.stdout))
     return path
@@ -171,7 +187,7 @@ def who_am_i(asked: str) -> str:
 class Queue:
     """Your clips still to do, one after another; the following video downloads in the background."""
 
-    def __init__(self, who: str, clips: list):
+    def __init__(self, who: str, clips: list):  # clips: [(clip, logic)]
         self.who, self.todo, self.total = who, list(clips), len(clips)
         self.current = None  # (clip, out)
         self.loading = None
@@ -179,25 +195,27 @@ class Queue:
     def next(self):
         """The next clip whose video can be downloaded; a missing video is skipped, not the end of the session."""
         while self.todo:
-            clip = self.todo.pop(0)
+            clip, logic = self.todo.pop(0)
             if self.loading:
                 self.loading.join()
-            out = LOCAL / "unsent" / ("%s__%s.json" % (clip, LOGIC))
+            out = LOCAL / "unsent" / ("%s__%s.json" % (clip, logic))
             number = self.total - len(self.todo)
-            print("\n=== %d of %d: %s ===" % (number, self.total, clip), flush=True)
+            print("\n=== %d of %d: %s ===" % (number, self.total, clip + ("  (round 2, new logic)" if logic == NEW_LOGIC else "")),
+                  flush=True)
             try:
                 path = video(clip)
             except RuntimeError as error:
                 print("SKIPPED: %s\nIt comes back the next time you start, once the video is on the share." % error)
                 continue
-            return self.start(clip, out, path, number)
+            return self.start(clip, logic, out, path, number)
         return None
 
-    def start(self, clip: str, out: Path, path: Path, number: int):
-        job = (path, alerts_file(clip), out, LOGIC, "%d / %d   %s" % (number, self.total, clip))
+    def start(self, clip: str, logic: str, out: Path, path: Path, number: int):
+        title = "%d / %d   %s%s" % (number, self.total, clip, "   ROUND 2: new logic" if logic == NEW_LOGIC else "")
+        job = (path, alerts_file(clip, logic), out, logic, title)
         self.current = (clip, out)
         if self.todo:
-            self.loading = threading.Thread(target=self.prefetch, args=(self.todo[0],), daemon=True)
+            self.loading = threading.Thread(target=self.prefetch, args=(self.todo[0][0],), daemon=True)
             self.loading.start()
         return job
 
@@ -229,13 +247,15 @@ def main() -> int:
         send(path, who)
     done = sent_clips()
 
-    mine = SHARES[who]
+    newest = round_two()
+    mine = [(c, LOGIC) for c in SHARES[who]] + [(c, NEW_LOGIC) for c in SHARES[who] if c in newest]
     if args.list:
-        for clip in mine:
-            print("%-5s %s" % ("done" if clip in done else "todo", clip))
+        for clip, logic in mine:
+            print("%-5s %-34s %s" % ("done" if (clip, logic) in done else "todo", clip,
+                                     "round 2" if logic == NEW_LOGIC else "round 1"))
         return 0
     share_link()  # ask in the terminal now, not in the middle of a download
-    queue = Queue(who, [c for c in mine if c not in done])
+    queue = Queue(who, [item for item in mine if item not in done])
     first = queue.next()
     if not first:
         print("No clips left for %s." % who)

@@ -13,5 +13,7 @@ echo "== OpenCV runner =="
 python3 backend/run_dev.py "$IN" --out outputs/dev --device "$DEVICE"
 echo "== DL Streamer pipeline =="
 EVD_DEVICE="$DEVICE" bash backend/dlstreamer/pipeline.sh "$IN" outputs/gst
+echo "== side by side =="
+python3 backend/dlstreamer/side_by_side.py "outputs/dev/$CLIP.mp4" "outputs/gst/$CLIP.mp4" "outputs/$CLIP.side.mp4"   || echo "side-by-side video failed (the comparison below still counts)"
 echo "== compare =="
 python3 backend/dlstreamer/compare.py "outputs/dev/$CLIP.jsonl" "outputs/gst/$CLIP.jsonl"

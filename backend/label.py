@@ -205,17 +205,43 @@ def program_logic() -> str:
     return output("log", "-1", "--format=%h", "--", "ai", "config")
 
 
+VENV = ROOT / ".venv"  # the program's own Python, when this one cannot take the libraries (not in git)
+PROGRAM_PYTHON = [sys.executable]  # the Python that runs the program, set by program_ready()
+
+
+def venv_python() -> Path:
+    return VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def has_libraries(python: str) -> bool:
+    return subprocess.run([python, "-c", "import openvino, cv2, numpy, yaml"], capture_output=True).returncode == 0
+
+
 def program_ready() -> bool:
-    """The program's libraries (requirements.txt); offered to install once if they are missing."""
-    check = [sys.executable, "-c", "import openvino, cv2, numpy, yaml"]
-    if subprocess.run(check, capture_output=True).returncode == 0:
-        return True
-    answer = input("New clips need the detection program's libraries (OpenVINO, OpenCV; about 150 MB). "
-                   "Install them now? [Y/n] ").strip().lower()
+    """The program's libraries (requirements.txt): this Python, else .venv/, else offered to install
+    once into .venv/ (a system Python, e.g. on Ubuntu, may not take packages itself)."""
+    for python in (sys.executable, str(venv_python())):
+        if Path(python).exists() and has_libraries(python):
+            PROGRAM_PYTHON[0] = python
+            return True
+    answer = input("New clips need the detection program's libraries (OpenVINO, OpenCV; about 150 MB, "
+                   "into .venv/ here). Install them now? [Y/n] ").strip().lower()
     if answer not in ("", "y", "yes", "t", "tak"):
         return False
-    subprocess.run([sys.executable, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")])
-    return subprocess.run(check, capture_output=True).returncode == 0
+    if not venv_python().exists():
+        made = subprocess.run([sys.executable, "-m", "venv", str(VENV)])
+        if made.returncode or not venv_python().exists():
+            print("Cannot make a Python environment. On Ubuntu/Debian run once:")
+            print("    sudo apt install python3-venv python3-pip")
+            print("then start this again.")
+            return False
+    subprocess.run([str(venv_python()), "-m", "pip", "install", "--upgrade", "pip"], capture_output=True)
+    subprocess.run([str(venv_python()), "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")])
+    if not has_libraries(str(venv_python())):
+        print("The install did not work (see the messages above).")
+        return False
+    PROGRAM_PYTHON[0] = str(venv_python())
+    return True
 
 
 def run_program(clip: str, logic: str) -> Path:
@@ -223,7 +249,7 @@ def run_program(clip: str, logic: str) -> Path:
     debug = RUN / logic / (clip + ".debug.jsonl")
     if debug.exists():
         return debug
-    cmd = [sys.executable, str(ROOT / "backend" / "run_dev.py"), str(video(clip)), "--out", str(debug.parent),
+    cmd = [PROGRAM_PYTHON[0], str(ROOT / "backend" / "run_dev.py"), str(video(clip)), "--out", str(debug.parent),
            "--no-video"]
     if sys.platform == "darwin":
         cmd += ["--config", str(ROOT / "config" / "mac.yaml")]  # A's settings for Macs

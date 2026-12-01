@@ -143,6 +143,43 @@ if [ $# -gt 0 ]; then
   exit
 fi
 
+# What the annotated videos show (read by backend/app/overlay.py). Asked once, remembered in .env.
+overlay_options() {
+  local saved on suspect=FALSE idle=FALSE lightbar=TRUE chosen rc min=30
+  saved="$(grep -s '^EVD_OVERLAY=' .env | cut -d= -f2-)"
+  if [ -n "$saved" ]; then
+    [[ ",$saved," == *",suspect=1,"* ]] && suspect=TRUE
+    [[ ",$saved," == *",idle=1,"* ]] && idle=TRUE
+    [[ ",$saved," == *",lightbar=0,"* ]] && lightbar=FALSE
+    on="$(sed -n 's/.*suspect_min=\([0-9.]*\).*/\1/p' <<< "$saved")"
+    [ -n "$on" ] && min="$(awk -v v="$on" 'BEGIN {printf "%d", v * 100}')"
+  fi
+  if has_window; then
+    chosen="$(zenity --list --checklist --title="What to draw on the videos" --width=650 --height=300 \
+      --text="Red EMERGENCY boxes are always drawn. Switch the rest on or off:" \
+      --column="On" --column="key" --column="What" --hide-column=2 --print-column=2 --separator=, \
+      "$suspect" suspect "SUSPECT boxes (amber: maybe a flashing light, not yet confirmed)" \
+      "$idle" idle "Grey boxes on every vehicle the detector sees" \
+      "$lightbar" lightbar "Lightbar box (cyan) and the light pulse graph" 2>/dev/null)"
+    rc=$?
+    if [ $rc -eq 0 ]; then
+      suspect=FALSE; idle=FALSE; lightbar=FALSE
+      [[ ",$chosen," == *",suspect,"* ]] && suspect=TRUE
+      [[ ",$chosen," == *",idle,"* ]] && idle=TRUE
+      [[ ",$chosen," == *",lightbar,"* ]] && lightbar=TRUE
+      if [ "$suspect" = TRUE ]; then
+        min="$(zenity --scale --title="SUSPECT boxes" --text="Draw SUSPECT boxes from this certainty (%):" \
+          --min-value=0 --max-value=100 --step=5 --value="$min" 2>/dev/null || echo "$min")"
+      fi
+    fi
+  fi
+  EVD_OVERLAY="suspect=$([ $suspect = TRUE ] && echo 1 || echo 0),suspect_min=$(awk -v v="$min" 'BEGIN {printf "%.2f", v / 100}'),idle=$([ $idle = TRUE ] && echo 1 || echo 0),lightbar=$([ $lightbar = TRUE ] && echo 1 || echo 0)"
+  export EVD_OVERLAY
+  { grep -sv '^EVD_OVERLAY=' .env; echo "EVD_OVERLAY=$EVD_OVERLAY"; } > .env.tmp && mv .env.tmp .env
+  echo "overlay: $EVD_OVERLAY"
+}
+
+overlay_options
 URL="$(share_url)"
 while true; do
   choice="$(pick "$URL")"

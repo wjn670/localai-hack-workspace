@@ -13,5 +13,6 @@ exec $DOCKER run --rm \
   --group-add "$(stat -c %g /dev/dri/renderD128)" \
   --group-add "$(stat -c %g /dev/accel/accel0)" \
   --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -e EVD_DEVICE -e EVD_OVERLAY \
   -v "$ROOT:/work" -w /work \
   evd-dlstreamer "$@"

@@ -2,10 +2,12 @@
 
 Only confident emergency vehicles are drawn (red box, cyan lightbar). Suspects and
 ordinary vehicles stay invisible unless switched on in config (overlay.draw_suspect,
-overlay.draw_idle_tracks), so the screen never fills with noise.
+overlay.draw_idle_tracks), so the screen never fills with noise. For testing, the EVD_OVERLAY
+environment variable switches them without editing config (see env_switches).
 """
 from __future__ import annotations
 
+import os
 from collections import deque
 from typing import Deque, Dict, Tuple
 
@@ -41,10 +43,31 @@ def _box(frame, box, colour, thick: int) -> Tuple[int, int, int, int]:
     return x1, y1, x2, y2
 
 
+# Switches for testing, without editing config: EVD_OVERLAY="suspect=1,suspect_min=0.3,idle=0,lightbar=1"
+ENV_SWITCHES = {"suspect": "draw_suspect", "suspect_min": "suspect_min", "idle": "draw_idle_tracks",
+                "lightbar": "draw_lightbar"}
+
+
+def env_switches(text: str) -> dict:
+    """EVD_OVERLAY text -> overlay config keys. `lightbar` also switches the pulse sparkline."""
+    found = {}
+    for item in filter(None, (part.strip() for part in text.split(","))):
+        name, _, value = item.partition("=")
+        key = ENV_SWITCHES.get(name.strip())
+        if key == "suspect_min":
+            found[key] = float(value)
+        elif key:
+            found[key] = value.strip().lower() in ("1", "true", "yes", "on")
+            if key == "draw_lightbar":
+                found["sparkline"] = found[key]
+    return found
+
+
 class Overlay:
     def __init__(self, cfg: dict, video_fps: float = 0.0):
         """`video_fps` is the clip's own frame rate, shown next to our processing speed."""
-        self.cfg = cfg.get("overlay", {})
+        self.cfg = dict(cfg.get("overlay", {}))
+        self.cfg.update(env_switches(os.environ.get("EVD_OVERLAY", "")))
         self.video_fps = video_fps
         self._pulse: Dict[int, Deque[float]] = {}
 
@@ -64,7 +87,8 @@ class Overlay:
             if v.state == NONE:
                 if self.cfg.get("draw_idle_tracks", False):
                     _box(frame, v.box, GREY, thin)
-            elif v.state == SUSPECT and self.cfg.get("draw_suspect", False):
+            elif (v.state == SUSPECT and self.cfg.get("draw_suspect", False)
+                  and v.confidence >= self.cfg.get("suspect_min", 0.0)):
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
             detail = "EMERGENCY %d%%" % round(v.confidence * 100)
@@ -98,7 +122,7 @@ class Overlay:
 
     def _vehicle(self, frame, v: VehicleResult, colour, label: str, k: float, thick: int) -> None:
         x1, y1, x2, _ = _box(frame, v.box, colour, thick)
-        if v.lightbar_box is not None:
+        if v.lightbar_box is not None and self.cfg.get("draw_lightbar", True):
             lx1, ly1, _, _ = _box(frame, v.lightbar_box, CYAN, max(2, thick - 1))
             cv2.putText(frame, "LIGHTBAR", (lx1, max(ly1 - int(5 * k), int(12 * k))), FONT, 0.45 * k, CYAN,
                         max(1, int(k)), cv2.LINE_AA)

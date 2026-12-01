@@ -9,8 +9,9 @@
 #
 # The shared folder's link is asked once and kept in .env (never in git).
 # Default: only the DL Streamer pipeline (fast); the options window can add the OpenCV comparison.
-# Each run is checked against D's labels (vs_labels.py). The report of each run is saved as
-# outputs/<clip>.compare.txt, and every result with your note goes to outputs/feedback.md for A.
+# Each run is checked against D's labels (vs_labels.py) and scored by C's eval/score.py; its JSON
+# + score.json are pushed to results/dlstreamer/ and the video can go to the shared /outputs/.
+# Reports: outputs/<clip>.compare.txt, all results: outputs/feedback.md, C's table: outputs/score.txt.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -136,41 +137,57 @@ run_one() {
   python3 backend/dlstreamer/vs_labels.py "outputs/gst/$name.debug.jsonl" 2>&1 | tee -a "$report"
   echo "report: $report   video: $video"
   play "$video"
+  score_results "$name" 2>&1 | tee -a "$report"
   [ "$PUSH" = 1 ] && push_results "$name" 2>&1 | tee -a "$report"
   if [ "$UPLOAD" = 1 ]; then  # videos for D's review: shared /outputs/ folder, never git
     bash backend/dlstreamer/upload.sh outputs/gst "$name" 2>&1 | tee -a "$report"
   fi
-  RESULT="$(printf '%s   (logic %s)\nExpected:  %s\n%s\n%s' "$name" "${LOGIC%%,*}" "${want:-not in data/clips.md}" \
+  RESULT="$(printf '%s   (logic %s)\nExpected:  %s\n%s\n%s\n%s' "$name" "${LOGIC%%,*}" "${want:-not in data/clips.md}" \
     "$(grep -E '^(DL Streamer: |alerts [AB]|SAME|DIFFERENT)' "$report")" \
-    "$(sed -n '/^ours:/,$p' "$report")")"
+    "$(sed -n '/^ours:/,/^  \(no false alarms\|FALSE ALARMS\)/p' "$report")" \
+    "$(grep -E '^C scorer' "$report")")"
 }
 
-# The JSON results go into git (results/dlstreamer/) so C's scorer can read them:
-#   python3 eval/score.py --outputs results/dlstreamer
-# Only these two files are committed; the commit names the logic version they came from.
+# Every run's JSON goes to results/dlstreamer/, the folder C's scorer reads:
+#   python3 eval/score.py --outputs results/dlstreamer --out results/dlstreamer/score.json
+# Its newest version (C's frontend branch) scores all clips tested so far, so the numbers are C's.
+RESULTS=results/dlstreamer
+score_results() {
+  local name="$1" scorer=outputs/eval_score.py row
+  mkdir -p "$RESULTS"
+  cp "outputs/gst/$name.jsonl" "outputs/gst/$name.debug.jsonl" "$RESULTS/" || return
+  git fetch -q origin frontend 2>/dev/null
+  if ! git show origin/frontend:eval/score.py > "$scorer" 2>/dev/null; then
+    echo "C scorer: not available (eval/score.py on C's frontend branch)"
+    return
+  fi
+  python3 "$scorer" --outputs "$RESULTS" --labels data/labels.csv --labels-dir data/labels \
+    --out "$RESULTS/score.json" > outputs/score.txt 2>&1 || { echo "C scorer: failed, see outputs/score.txt"; return; }
+  # Row: Clip Split Kind Frames Prec Rec F1 FPR TTAL(value unit) FPS
+  row="$(awk -v n="$name" '$1 == n {printf "precision %s, recall %s, F1 %s, false-positive rate %s, alert delay %s %s", $5, $6, $7, $8, $9, $10; exit}' outputs/score.txt)"
+  echo "C scorer: ${row:-no row for $name}   (all clips so far: outputs/score.txt)"
+}
+
+# Commits only this clip's JSON + C's score.json, with the logic version in the message.
 push_results() {
-  local name="$1" dir=results/dlstreamer
-  mkdir -p "$dir"
-  cp "outputs/gst/$name.jsonl" "outputs/gst/$name.debug.jsonl" "$dir/" || return
-  git add "$dir/$name.jsonl" "$dir/$name.debug.jsonl"
-  if git diff --cached --quiet -- "$dir"; then
+  local name="$1" files
+  files=("$RESULTS/$name.jsonl" "$RESULTS/$name.debug.jsonl")
+  [ -f "$RESULTS/score.json" ] && files+=("$RESULTS/score.json")
+  git add "${files[@]}" || return
+  if git diff --cached --quiet -- "${files[@]}"; then
     echo "results: unchanged, nothing to push"
     return
   fi
-  git commit -q -m "B: DL Streamer results for $name (logic ${LOGIC%%,*})" -- "$dir/$name.jsonl" "$dir/$name.debug.jsonl" \
+  git commit -q -m "B: DL Streamer results for $name (logic ${LOGIC%%,*})" -- "${files[@]}" \
     && git pull --rebase -q && git push -q \
-    && echo "results: pushed $dir/$name.jsonl (+ .debug.jsonl)" \
-    || echo "results: commit or push failed, files are in $dir/ (push them later with git push)" >&2
+    && echo "results: pushed $RESULTS/$name.jsonl (+ .debug.jsonl, score.json)" \
+    || echo "results: commit or push failed, files are in $RESULTS/ (push them later with git push)" >&2
 }
 
-# Keeps every result + your note in outputs/feedback.md: send that file to A.
-note_result() {
-  local note="$1"
-  {
-    echo "## $(date '+%d.%m %H:%M')  $RESULT" | sed '2,$s/^/    /'
-    [ -n "$note" ] && echo "    NOTE: $note"
-    echo
-  } >> outputs/feedback.md
+# Keeps every result in outputs/feedback.md.
+log_result() {
+  echo "## $(date '+%d.%m %H:%M')  $RESULT" | sed '2,$s/^/    /' >> outputs/feedback.md
+  echo >> outputs/feedback.md
 }
 
 # Always test the newest code of this branch (A's logic arrives here through main).
@@ -189,7 +206,7 @@ export EVD_OVERLAY
 if [ $# -gt 0 ]; then
   clip="$(fetch "$1" "")" || exit 1
   run_one "$clip"
-  note_result ""
+  log_result
   exit
 fi
 
@@ -252,21 +269,15 @@ while true; do
   clip="$(fetch "$choice" "$URL")" || continue
   RESULT=""
   run_one "$clip"
+  log_result
   if has_window; then
     # zenity reads the text as markup: escape &, < and >.
-    note="$(zenity --entry --width=750 --title="Result" --ok-label="Save + next clip" --cancel-label="Quit (result saved, note not)" \
-      --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")
-
-What did you see? (optional, goes to outputs/feedback.md for A)" 2>/dev/null)"
-    rc=$?
-    note_result "$note"
-    [ $rc -eq 0 ] || break
+    zenity --question --width=750 --title="Result" --ok-label="Next clip" --cancel-label="Quit" \
+      --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")" 2>/dev/null || break
   else
     echo "$RESULT"
-    read -r -p "What did you see? (optional, for A): " note
-    note_result "$note"
     read -r -p "Next clip? [y/N] " again
     [ "$again" = "y" ] || break
   fi
 done
-echo "All results and notes: outputs/feedback.md (send it to A)"
+echo "All results: outputs/feedback.md   C's scores: outputs/score.txt"

@@ -21,3 +21,6 @@ Examples:
 12:15  frontend  [feature]  Labeling tool ready (frontend/labeler/index.html): L/O keys, frame step, CSV export for data/labels.csv
 12:40  frontend  [feature]  Labeler v2: open a folder of clips, timeline with events, autosave to data/labels.csv, progress per clip
 12:55  frontend  [feature]  Labeler is frame-exact (real fps + frame numbers read from the file) and exports labels.csv + labels.json to data/ for GitHub
+13:40  A  [number]  Synthetic only (not real footage): alert 0.27-0.40 s after the first flash, day and night, 15-60 fps; 0 false alarms on turn signal, brake lights, lights-off ambulance, billboard
+13:40  A  [number]  Mac CPU, YOLO11n FP16 + our logic + H.264 encode, 1280x720: ~64 FPS whole pipeline. Intel laptop numbers come from B
+13:40  A  [wow]  Overlay: "EMERGENCY 97% | 4.1 Hz blue/red | approaching", cyan LIGHTBAR box, live light-pulse graph, FPS + device

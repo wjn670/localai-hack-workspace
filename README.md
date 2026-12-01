@@ -1,6 +1,25 @@
-# Hackathon team repo
+# Hackathon team repo: emergency vehicle detection
 
-<project name and one-liner, filled at kickoff>
+Detects active (flashing) emergency vehicles in dashcam video, locally on Intel CPU / iGPU / NPU.
+"The pulse, not the picture": YOLO finds vehicles, our temporal analysis decides if their lights flash.
+Plan: SPEC.md, PLAN.md, `team/`.
+
+## Run it (any laptop)
+```bash
+python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt                     # runtime only: requirements.txt
+./run.sh path/to/video.mp4                              # or: python backend/run_dev.py path/to/video.mp4
+```
+Outputs in `outputs/`: `<clip>.mp4` (H.264, overlay + FPS), `<clip>.jsonl` (exact spec), `<clip>.debug.jsonl`.
+Options: `--device GPU|NPU|CPU|AUTO`, `--no-video` (fast tuning), `--max-frames N`.
+
+No real clip yet? Make a synthetic one with a known answer and replay its boxes:
+```bash
+python ai/tools/make_synthetic.py --scene day --out data/synthetic/day.mp4
+python backend/run_dev.py data/synthetic/day.mp4 --load-detections data/synthetic/day.gt.json
+```
+Tests: `python -m pytest` (17 tests, ~25 s). Detector speed per device: `python ai/tools/benchmark.py`.
+DL Streamer (Intel laptop): `EVD_DLSTREAMER=1 ./run.sh video.mp4` (draft, B verifies).
 
 ## Setup (each person, once, before the event)
 

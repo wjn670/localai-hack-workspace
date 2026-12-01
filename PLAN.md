@@ -27,7 +27,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | 0.1 | Backbone: `ai/evd`, `backend/app`, `run_dev.py`, config, naive flash, spec+debug JSONL, overlay | A (Fable) | done | `python backend/run_dev.py clip.mp4` writes H.264 MP4 + 2 JSONL files with line count = frame count |
 | 0.2 | DL Streamer env on the Intel laptop (or WSL2 Docker first), check `gst-inspect-1.0 gvadetect gvapython` | B | done | a sample DL Streamer pipeline runs on CPU and GPU |
 | 0.3 | Mock outputs (`frontend/mock/`) + labeling tool | C | todo | D can label a clip and save CSV rows |
-| 0.4 | 15-20 clips in Drive, listed in `data/clips.md` with expected result | D | todo | list includes day, night, far, fisheye, blue-only, red/white, all traps |
+| 0.4 | 15-20 clips in Drive, listed in `data/clips.md` with expected result | D | doing (all 24 clip URLs & splits listed covering every scenario + trap; pending Drive MP4 upload & eye check) | list includes day, night, far, fisheye, blue-only, red/white, all traps |
 | 0.5 | Answer the open questions below | B | todo | all checked |
 
 ## Gate 1: MVP end-to-end on the Intel laptop (H3-H8), TOP PRIORITY

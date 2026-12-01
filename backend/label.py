@@ -7,15 +7,17 @@
 
 No detection runs here: the alerts come from A's saved results in git. For every clip the video is
 downloaded from the team share (once). One browser page (backend/dlstreamer/review.py) goes
-through all of them: "Save" pushes your marks to results/feedback/ and shows the next clip. C and D have different clips, and a clip that
-already has marks from anyone is skipped. Stop any time with Ctrl+C, run again to continue.
-Needs only Python and git, on the `backend` branch.
+through all of them: "Save" sends your marks and shows the next clip.
+Marks go to results/feedback/ on the `backend` branch, whatever branch you are on: your own files
+and branch are not touched. C and D have different clips; a clip that already has marks is skipped.
+Stop any time with Ctrl+C, run again to continue. Needs only Python and git.
 """
 from __future__ import annotations
 
 import argparse
 import base64
 import gzip
+import os
 import shutil
 import subprocess
 import sys
@@ -31,6 +33,8 @@ from review import Review  # noqa: E402
 # A's results we mark: fixed, so everyone sees the same alerts and the split stays the same.
 RESULTS_COMMIT = "f404bd0"  # on origin/ai-wip
 LOGIC = "27ea49a"  # the code that produced them
+MARKS = "results/feedback"  # on the backend branch
+LOCAL = ROOT / "outputs" / "label"  # not in git: downloads of A's results and your marks
 # Tune clips only (test clips are locked), split so both get about the same number of alerts.
 SHARES = {
     "C": ["day_uk_ambulance_overtake", "trap_night_billboards", "trap_hazard_lights", "still_ambulance_shoulder",
@@ -43,12 +47,50 @@ SHARES = {
 }
 
 
-def git(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(ROOT)] + list(args), capture_output=True)
+def git(*args: str, env: dict = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(ROOT)] + list(args), capture_output=True,
+                          env=dict(os.environ, **env) if env else None)
 
 
-def done(clip: str) -> bool:
-    return any((ROOT / "results" / "feedback").glob(clip + "__*.json"))
+def output(*args: str, env: dict = None) -> str:
+    result = git(*args, env=env)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors="replace").strip())
+    return result.stdout.decode().strip()
+
+
+def sent_clips() -> set:
+    """Clips that already have marks from anyone, on the backend branch or on this computer."""
+    names = git("ls-tree", "--name-only", "origin/backend", MARKS + "/").stdout.decode().split()
+    names += [path.name for path in LOCAL.glob("*/*.json")]
+    return {Path(name).name.split("__")[0] for name in names}
+
+
+def send(path: Path, who: str) -> bool:
+    """Adds one file to the backend branch on GitHub without touching your branch or files."""
+    clip = path.name.split("__")[0]
+    index = {"GIT_INDEX_FILE": str(LOCAL / "send.index")}
+    error = ""
+    for _ in range(4):  # someone else may push at the same moment: try again on top of theirs
+        try:
+            output("fetch", "origin", "backend")
+            base = output("rev-parse", "origin/backend")
+            output("read-tree", base, env=index)
+            blob = output("hash-object", "-w", str(path))
+            output("update-index", "--add", "--cacheinfo", "100644,%s,%s/%s" % (blob, MARKS, path.name), env=index)
+            tree = output("write-tree", env=index)
+            commit = output("commit-tree", tree, "-p", base, "-m",
+                            "%s: review marks for %s (logic %s)" % (who, clip, LOGIC))
+            output("push", "origin", commit + ":refs/heads/backend")
+        except RuntimeError as problem:
+            error = str(problem)
+            continue
+        (LOCAL / "sent").mkdir(parents=True, exist_ok=True)
+        path.replace(LOCAL / "sent" / path.name)
+        print("sent: %s" % path.name)
+        return True
+    print("NOT sent, kept in %s and sent next time. git said:\n%s" % (path, error))
+    return False
 
 
 def share_link() -> str:
@@ -88,19 +130,10 @@ def alerts_file(clip: str) -> Path:
     packed = git("show", "%s:results/latest/clips/%s.debug.jsonl.gz" % (RESULTS_COMMIT, clip))
     if packed.returncode:
         sys.exit("Cannot read A's results for %s. Run: git fetch origin" % clip)
-    path = ROOT / "outputs" / "label" / (clip + ".debug.jsonl")
+    path = LOCAL / (clip + ".debug.jsonl")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(gzip.decompress(packed.stdout))
     return path
-
-
-def push(out: Path, clip: str, who: str):
-    git("add", str(out))
-    git("commit", "-m", "%s: review marks for %s (logic %s)" % (who, clip, LOGIC), "--", str(out))
-    if git("pull", "--rebase", "--autostash").returncode == 0 and git("push").returncode == 0:
-        print("sent: %s" % out.name)
-    else:
-        print("NOT sent (saved in %s). Tell B; `git push` sends it later." % out)
 
 
 def who_am_i(asked: str) -> str:
@@ -131,7 +164,7 @@ class Queue:
         clip = self.todo.pop(0)
         if self.loading:
             self.loading.join()
-        out = ROOT / "results" / "feedback" / ("%s__%s.json" % (clip, LOGIC))
+        out = LOCAL / "unsent" / ("%s__%s.json" % (clip, LOGIC))
         number = self.total - len(self.todo)
         print("\n=== %d of %d: %s ===" % (number, self.total, clip), flush=True)
         job = (video(clip), alerts_file(clip), out, LOGIC, "%d / %d   %s" % (number, self.total, clip))
@@ -150,7 +183,7 @@ class Queue:
 
     def after(self, saved: bool):
         if saved:
-            push(self.current[1], self.current[0], self.who)
+            send(self.current[1], self.who)
         return self.next()
 
 
@@ -162,21 +195,20 @@ def main() -> int:
     if args.who and args.who.upper() not in SHARES:
         ap.error("who must be C or D")
 
-    branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
-    if branch != "backend" and not args.list:
-        sys.exit("Run this on the `backend` branch (you are on `%s`): see team/C_D_labeling.md" % branch)
     who = who_am_i(args.who)
-    git("fetch", "origin")
-    if git("pull", "--rebase", "--autostash").returncode:
-        print("git pull failed: someone else's newest marks may be missing")
+    if git("fetch", "origin").returncode:
+        print("git fetch failed (no internet?): newest marks of others may be missing")
+    for path in sorted(LOCAL.glob("unsent/*.json")):
+        send(path, who)
+    done = sent_clips()
 
     mine = SHARES[who]
     if args.list:
         for clip in mine:
-            print("%-5s %s" % ("done" if done(clip) else "todo", clip))
+            print("%-5s %s" % ("done" if clip in done else "todo", clip))
         return 0
     share_link()  # ask in the terminal now, not in the middle of a download
-    queue = Queue(who, [c for c in mine if not done(c)])
+    queue = Queue(who, [c for c in mine if c not in done])
     first = queue.next()
     if not first:
         print("No clips left for %s." % who)

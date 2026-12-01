@@ -10,9 +10,9 @@ downloaded from the team share (once). One browser page (backend/dlstreamer/revi
 through all of them: "Save" sends your marks and shows the next clip.
 Marks go to results/feedback/ on the `backend` branch, whatever branch you are on: your own files
 and branch are not touched. C and D have different clips; a clip that already has marks is skipped.
-Round 2: once round 1 is done, the same clips come again with the newest logic (NEW_LOGIC), whose
-results live in results/review/<logic>/ on the backend branch. Its alerts are fewer: mark them again.
-Stop any time with Ctrl+C, run again to continue. Needs only Python and git.
+Later rounds: once round 1 is done, the same clips come again with newer logic. Each round is one
+line in results/review/rounds.txt on the backend branch (no code change for a new round).
+Earlier marks are filled in by box overlap, so a round is mostly checking, not marking again.
 """
 from __future__ import annotations
 
@@ -41,10 +41,8 @@ POOL = {"trap_sequential_workzone_lamps", "us_freeway_moveover_fail", "us_firetr
         "us_newark_firetrucks_roadside", "pl_policja_kia_roadside", "au_ambulance_freeway", "lowq_de_rtw_autobahn",
         "uk_fire_engine_m48", "us_firetruck_far_intersection", "uk_paisley_fire_engine",
         "trap_red_light_brake_lights", "trap_cayman_night_roadworks", "trap_night_overpass_signals"}
-# Round 2: the same clips with the newest logic (crop stabilisation + bonnet rule), replayed on the
-# same vehicle boxes (ai/tools/replay_sweep.py), so the marks of both rounds compare directly.
-NEW_LOGIC = "fb10f26"  # on origin/sync
-NEW_RESULTS = "results/review/%s" % NEW_LOGIC  # on origin/backend
+# Later rounds, one per line: <logic> <commit>:<folder with <clip>.debug.jsonl.gz> <what changed>
+ROUNDS = "results/review/rounds.txt"  # on origin/backend
 MARKS = "results/feedback"  # on the backend branch
 LOCAL = ROOT / "outputs" / "label"  # not in git: downloads of A's results and your marks
 # Tune clips only (test clips are locked), split so both get about the same number of alerts.
@@ -83,14 +81,22 @@ def sent_clips() -> set:
     """(clip, logic) that already have marks from anyone, on the backend branch or on this computer."""
     names = git("ls-tree", "--name-only", "origin/backend", MARKS + "/").stdout.decode().split()
     names += [path.name for path in LOCAL.glob("*/*.json")]
-    pairs = [Path(name).stem.split("__", 1) for name in names if "__" in name]
-    return {(clip, logic if logic == NEW_LOGIC else LOGIC) for clip, logic in pairs}  # older logic = round 1
+    return {tuple(Path(name).stem.split("__", 1)) for name in names if "__" in name}
 
 
-def round_two() -> set:
-    """Clips that have results of the newest logic."""
-    names = git("ls-tree", "--name-only", "origin/backend", NEW_RESULTS + "/").stdout.decode().split()
-    return {Path(name).name.split(".")[0] for name in names}
+def later_rounds() -> list:
+    """[(round number, logic, where, {clips})] from ROUNDS; round 1 is A's results above."""
+    text = git("show", "origin/backend:" + ROUNDS).stdout.decode(errors="replace")
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or line.startswith("#"):
+            continue
+        logic, where = parts[0], parts[1]
+        names = git("ls-tree", "--name-only", where + "/").stdout.decode().split()
+        clips = {Path(n).name.split(".")[0] for n in names if n.endswith(".debug.jsonl.gz")}
+        out.append((len(out) + 2, logic, where, clips))
+    return out
 
 
 def send(path: Path, who: str) -> bool:
@@ -157,10 +163,8 @@ def video(clip: str) -> Path:
     return path
 
 
-def alerts_file(clip: str, logic: str) -> Path:
-    if logic == NEW_LOGIC:
-        where = "origin/backend:" + NEW_RESULTS
-    else:
+def alerts_file(clip: str, logic: str, where: str = None) -> Path:
+    if not where:
         where = "%s:results/label_pool" % POOL_COMMIT if clip in POOL else "%s:results/latest/clips" % RESULTS_COMMIT
     packed = git("show", "%s/%s.debug.jsonl.gz" % (where, clip))
     if packed.returncode:
@@ -181,16 +185,17 @@ def overlap(a: list, b: list) -> float:
     return w * h / (area(a) + area(b) - w * h)
 
 
-def suggestions(clip: str, debug: Path) -> list:
-    """Round 2 starts from the round-1 marks: each new alert takes the verdict of the round-1 vehicle
+def suggestions(clip: str, debug: Path, logic: str) -> list:
+    """A later round starts from the earlier marks (round 1 first): each new alert takes the verdict of the round-1 vehicle
     whose boxes it shares on most of its alert frames (same frames, overlap 0.5+; the round-1 vehicle
     counts on every frame it was seen, since the new logic alerts at other moments). Drawn (missed)
     vehicles are copied as they are. The person checks them and saves."""
     names = git("ls-tree", "--name-only", "origin/backend", MARKS + "/").stdout.decode().split()
-    old = [n for n in names if Path(n).name.startswith(clip + "__") and not n.endswith("__%s.json" % NEW_LOGIC)]
+    old = [n for n in names if Path(n).name.startswith(clip + "__") and not n.endswith("__%s.json" % logic)]
+    old.sort(key=lambda n: not n.endswith("__%s.json" % LOGIC))  # round 1 marks first
     if not old:
         return []
-    marks = json.loads(git("show", "origin/backend:" + old[-1]).stdout)["marks"]
+    marks = json.loads(git("show", "origin/backend:" + old[0]).stdout)["marks"]
     seed = [{k: v for k, v in m.items() if k != "frames"} for m in marks if m.get("track_id") is None]
     old_boxes = [(m["verdict"], {f["frame"]: f["box_2d"] for f in m.get("frames", [])})
                  for m in marks if m.get("track_id") is not None]
@@ -224,7 +229,7 @@ def who_am_i(asked: str) -> str:
 class Queue:
     """Your clips still to do, one after another; the following video downloads in the background."""
 
-    def __init__(self, who: str, clips: list):  # clips: [(clip, logic)]
+    def __init__(self, who: str, clips: list):  # clips: [(clip, logic, where, round number)]
         self.who, self.todo, self.total = who, list(clips), len(clips)
         self.current = None  # (clip, out)
         self.skipped = []  # (clip, why): the video could not be downloaded
@@ -233,12 +238,12 @@ class Queue:
     def next(self):
         """The next clip whose video can be downloaded; a missing video is skipped, not the end of the session."""
         while self.todo:
-            clip, logic = self.todo.pop(0)
+            clip, logic, where, number_of_round = self.todo.pop(0)
             if self.loading:
                 self.loading.join()
             out = LOCAL / "unsent" / ("%s__%s.json" % (clip, logic))
             number = self.total - len(self.todo)
-            print("\n=== %d of %d: %s ===" % (number, self.total, clip + ("  (round 2, new logic)" if logic == NEW_LOGIC else "")),
+            print("\n=== %d of %d: %s ===" % (number, self.total, clip + ("  (round %d)" % number_of_round if number_of_round > 1 else "")),
                   flush=True)
             try:
                 path = video(clip)
@@ -246,16 +251,16 @@ class Queue:
                 self.skipped.append((clip, str(error)))
                 print("SKIPPED: %s\nIt comes back the next time you start, once the video is on the share." % error)
                 continue
-            return self.start(clip, logic, out, path, number)
+            return self.start(clip, logic, where, number_of_round, out, path, number)
         return None
 
-    def start(self, clip: str, logic: str, out: Path, path: Path, number: int):
+    def start(self, clip: str, logic: str, where: str, number_of_round: int, out: Path, path: Path, number: int):
         title = "%d / %d   %s" % (number, self.total, clip)
-        debug = alerts_file(clip, logic)
+        debug = alerts_file(clip, logic, where)
         seed = []
-        if logic == NEW_LOGIC:
-            seed = suggestions(clip, debug)
-            title += "   ROUND 2: %d marks filled in from round 1, please check them" % len(seed)
+        if number_of_round > 1:
+            seed = suggestions(clip, debug, logic)
+            title += "   ROUND %d: %d marks filled in from earlier rounds, please check them" % (number_of_round, len(seed))
         job = (path, debug, out, logic, title, seed)
         self.current = (clip, out)
         if self.todo:
@@ -291,15 +296,17 @@ def main() -> int:
         send(path, who)
     done = sent_clips()
 
-    newest = round_two()
-    mine = [(c, LOGIC) for c in SHARES[who]] + [(c, NEW_LOGIC) for c in SHARES[who] if c in newest]
+    later = later_rounds()
+    newer = {logic for _, logic, _, _ in later}
+    done = done | {(clip, LOGIC) for clip, logic in done if logic not in newer}  # any older logic = round 1
+    mine = [(c, LOGIC, None, 1) for c in SHARES[who]]
+    mine += [(c, logic, where, n) for n, logic, where, clips in later for c in SHARES[who] if c in clips]
     if args.list:
-        for clip, logic in mine:
-            print("%-5s %-34s %s" % ("done" if (clip, logic) in done else "todo", clip,
-                                     "round 2" if logic == NEW_LOGIC else "round 1"))
+        for clip, logic, _, n in mine:
+            print("%-5s %-34s round %d" % ("done" if (clip, logic) in done else "todo", clip, n))
         return 0
     share_link()  # ask in the terminal now, not in the middle of a download
-    queue = Queue(who, [item for item in mine if item not in done])
+    queue = Queue(who, [item for item in mine if item[:2] not in done])
     first = queue.next()
     if not first:
         if queue.skipped:

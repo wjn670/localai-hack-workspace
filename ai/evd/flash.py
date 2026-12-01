@@ -201,6 +201,26 @@ class FlashAnalyzer:
         started = bright & deep & recent & (rises >= 1)
         return _Cells(peak, depth, transitions, hz, flashing, started)
 
+    # ----------------------------------------------------------------- drift
+    def _drift(self, emergency: np.ndarray, group: np.ndarray, ts: np.ndarray) -> float:
+        """Speed (region widths per second) at which the lit spot of the lamp group moves."""
+        ys, xs = np.nonzero(group)
+        if xs.size == 0:
+            return 0.0
+        vals = emergency[:, ys, xs]  # (samples, cells)
+        level = vals.max(axis=1)
+        on = level >= 0.5 * level.max()
+        if on.sum() < 4 or ts[on][-1] - ts[on][0] < self.c["drift_min_span_s"]:
+            return 0.0
+        w = vals[on]
+        total = np.maximum(w.sum(axis=1), 1e-9)
+        cx = (w * xs).sum(axis=1) / total / self.grid_w
+        cy = (w * ys).sum(axis=1) / total / self.grid_h
+        tt = ts[on] - ts[on][0]
+        vx = float(np.polyfit(tt, cx, 1)[0])
+        vy = float(np.polyfit(tt, cy, 1)[0])
+        return float(np.hypot(vx, vy))
+
     # ------------------------------------------------------------------ update
     def update(self, frame_bgr: np.ndarray, box: Box, t: float, global_brightness: float) -> FlashFeatures:
         c = self.c
@@ -299,6 +319,14 @@ class FlashAnalyzer:
             if (n_flashing > 0) == (best_flashing > 0) and total >= c["group_rel"] * best_strength:
                 group |= members
         flashing_group = group & cells.flashing
+
+        # A lamp is fixed to its vehicle. If the lit spot drifts steadily across this vehicle's
+        # region, it belongs to something else passing behind or beside it. (Lamps taking turns
+        # left/right jump back and forth, which has no steady direction, so they pass.)
+        drift = self._drift(emergency, group, ts)
+        if drift > c["max_lamp_drift"]:
+            f.reason = "flashing light drifts across this vehicle (%.1f widths/s): not its lamp" % drift
+            return f
 
         f.flashing = bool(flashing_group.any())
         f.first_flash = True

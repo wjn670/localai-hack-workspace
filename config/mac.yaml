@@ -1,0 +1,5 @@
+# Lighter settings for development on a Mac (no Intel iGPU/NPU, no fast INT8 path on Apple chips).
+# Use: python ai/tools/xray.py clip.mp4 --config config/mac.yaml   (same for backend/run_dev.py)
+# Detection of far vehicles is weaker than with the default 960 px model.
+detector:
+  model: ai/models/yolo11n_openvino_model/yolo11n.xml

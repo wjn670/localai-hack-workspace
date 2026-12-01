@@ -2,7 +2,7 @@
 # Times are in seconds and use the video's real timestamps, so nothing depends on the FPS.
 
 detector:
-  model: ai/models/yolo11n_openvino_model/yolo11n.xml   # relative to the repo root
+  model: ai/models/yolo11n_960_int8_openvino_model/yolo11n_960_int8.xml   # 960 px finds ~2x more far vehicles; INT8 is fast on Intel iGPU/NPU
   device: AUTO            # AUTO = GPU (iGPU) when present, else CPU. Or CPU / GPU / NPU.
   conf: 0.25              # minimum detection score
   iou: 0.5                # NMS overlap (class-agnostic: one box per vehicle)
@@ -12,7 +12,7 @@ detector:
   min_box_px: 8           # ignore boxes smaller than this (keep low: far vehicles are tiny)
   # Emergency-vehicle model (our fine-tuned YOLO). Missing file = switched off.
   type_model: ai/models/ev_v6_openvino_model/ev_v6.xml
-  type_device: AUTO       # on the Intel laptop: NPU, so each chip has a job
+  type_device: NPU        # Intel laptop: iGPU detects vehicles, NPU recognises emergency vehicles, CPU reads flashes (falls back to CPU elsewhere)
   type_conf: 0.25
   type_every: 2           # run it every N frames
   type_memory_s: 1.5      # a vehicle keeps its recognised type this long
@@ -66,6 +66,8 @@ flash:
   max_hz: 13.0
   max_gap_s: 0.6          # no on/off change for this long = not flashing any more
   amber_dominance: 1.2    # flashing amber this much brighter than red/blue = turn signal, reject
+  max_lamp_drift: 0.6     # lit spot moving faster than this (region widths/s) is not this vehicle's lamp
+  drift_min_span_s: 0.4   # ...measured over at least this long
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
 
@@ -79,7 +81,7 @@ fusion:
   alternation_bonus: 0.15 # left/right or red/blue alternating
   suspect_timeout_s: 1.0  # SUSPECT falls back to NONE without new evidence
   confirm_grace_s: 0.15   # CONFIRMED -> HOLD after this long without evidence
-  hold_s: 0.5             # HOLD -> NONE after this long (stops flicker)
+  hold_s: 1.2             # HOLD -> NONE after this long: beacons get blocked or overexposed for a moment
   certainty_up: 0.5       # smoothing: fast up...
   certainty_down: 0.15    # ...slow down
   max_tracks: 12          # analyse at most this many vehicles per frame (largest first)

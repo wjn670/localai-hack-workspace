@@ -17,3 +17,6 @@ Examples:
 12:30  A  [wow]  Show SUSPECT -> CONFIRMED with certainty bar, flash Hz, lightbar box, motion (approaching / stationary / receding)
 12:30  A  [feature]  Trap gallery: billboard, turn signal, brake lights, traffic lights, lights off = no alert
 12:30  A  [avoid]  Never quote numbers from clips we tuned on, never invent statistics
+13:40  A  [number]  Synthetic only (not real footage): alert 0.27-0.40 s after the first flash, day and night, 15-60 fps; 0 false alarms on turn signal, brake lights, lights-off ambulance, billboard
+13:40  A  [number]  Mac CPU, YOLO11n FP16 + our logic + H.264 encode, 1280x720: ~64 FPS whole pipeline. Intel laptop numbers come from B
+13:40  A  [wow]  Overlay: "EMERGENCY 97% | 4.1 Hz blue/red | approaching", cyan LIGHTBAR box, live light-pulse graph, FPS + device

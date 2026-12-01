@@ -68,6 +68,10 @@ class FlashFeatures:
     series: Dict[str, np.ndarray] = field(default_factory=dict)  # t, red, blue, left, right
     lf: Dict[str, object] = field(default_factory=dict)  # light features of the lamp group (see _features)
     lamp_signal: Optional[np.ndarray] = None  # light of the lamp group over the window (for cross-vehicle sync)
+    # A bright red/blue lamp that goes dark between flashes (not steady paint) was on within the
+    # last `lit_recent_s`. None = not judged yet (too little history, vehicle too small). Read by
+    # the vehicle lock to notice that the lights were switched off.
+    lit: Optional[bool] = None
 
 
 def light_maps(bgr: np.ndarray, c: dict) -> np.ndarray:
@@ -412,6 +416,9 @@ class FlashAnalyzer:
         half = self.grid_w // 2
         f.series = {"t": ts, "red": red_x.max(axis=(1, 2)), "blue": blue_x.max(axis=(1, 2)),
                     "left": emergency[:, :, :half].max(axis=(1, 2)), "right": emergency[:, :, half:].max(axis=(1, 2))}
+        lamps = (cells.peak >= c["peak_min"]) & (cells.depth >= c["depth_min"])
+        just_now = emergency[ts >= ts[-1] - c["lit_recent_s"]].max(axis=0)
+        f.lit = bool((lamps & (just_now >= c["on_level"] * cells.peak)).any())
 
         # Turn signals, hazards, work beacons: amber lamps flashing, brighter than any red/blue lamp.
         amber_peak = float(np.where(amber_cells.flashing | amber_cells.started, amber_cells.peak, 0.0).max())

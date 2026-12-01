@@ -21,6 +21,7 @@ import numpy as np
 from .config import load_config
 from .flash import FlashAnalyzer
 from .fusion import EvidenceCounter, TrackFusion
+from .lock import LockManager
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
 from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
@@ -66,6 +67,8 @@ class Pipeline:
         self._last_det_frame = -10 ** 9
         self._last_t: Optional[float] = None
         self._alert = False
+        # Vehicle lock (lock.py, team/LOCK_PLAN.md): None while switched off.
+        self.lock = LockManager(self.cfg) if self.cfg.get("lock", {}).get("enabled", False) else None
 
     def _resolve_shared_lamps(self, result: FrameResult) -> None:
         """The same flashing lamps can fall inside two overlapping vehicles (an ambulance passing
@@ -96,11 +99,13 @@ class Pipeline:
                 v.reason = "flashing lamps belong to an overlapping vehicle"
                 self._states[v.track_id].fusion.reset()
 
-    def _apply_evidence(self, result: FrameResult, dt: float) -> None:
+    def _apply_evidence(self, result: FrameResult, dt: float, divs: Optional[Dict[int, float]] = None) -> None:
         """Report only vehicles whose evidence counter is on (fusion.evidence_counter). A vehicle
         the counter keeps while it briefly fails the gate is reported as HOLD. A vehicle that just
         lost shared lamps to an overlapping one keeps its evidence: resetting it measurably dropped
-        the real emergency vehicle at the moments it passes another car."""
+        the real emergency vehicle at the moments it passes another car. `divs`: slower evidence for
+        vehicles lit up by a locked emergency vehicle (lock.py)."""
+        divs = divs or {}
         passed = {id(v) for v in result.vehicles}
         reported, others = [], []
         for v in result.vehicles + result.candidates:
@@ -108,7 +113,7 @@ class Pipeline:
             if st is None:
                 others.append(v)
                 continue
-            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt):
+            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt, divs.get(v.track_id, 1.0)):
                 if v.state not in ACTIVE_STATES:
                     v.state = HOLD
                 reported.append(v)
@@ -235,8 +240,14 @@ class Pipeline:
 
         self._sync_features(result, signals)
         self._resolve_shared_lamps(result)
+        passed = {v.track_id for v in result.vehicles}  # through the report gate this frame
+        divs = self.lock.divisors(result.vehicles + result.candidates, signals) if self.lock is not None else {}
         if cfg["fusion"].get("evidence_counter", False):
-            self._apply_evidence(result, dt)
+            self._apply_evidence(result, dt, divs)
+        if self.lock is not None:
+            seen_ago = {tr.id: t - tr.last_seen_t for tr in tracks}
+            flashes = {tid: self._states[tid].last for tid in signals}  # analysed in this frame
+            self.lock.update(result, alive, seen_ago, flashes, passed, divs, dt)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)
         return result

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pulse labeler</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0f1419; --panel:#1a2129; --line:#33404d; --text:#f2f5f8; --accent:#ffb020; --ok:#4ade80; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:18px/1.45 Inter, system-ui, sans-serif; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:12px 24px; border-bottom:1px solid var(--line); }
+  h1 { font-size:32px; margin:0; }
+  main { display:grid; grid-template-columns: 1fr 440px; gap:24px; padding:24px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  video { width:100%; max-height:56vh; background:#000; border-radius:8px; display:block; }
+  #empty { display:grid; place-items:center; height:40vh; border:2px dashed var(--line); border-radius:8px; text-align:center; }
+  .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:12px; }
+  button, select, input { font:inherit; color:var(--text); background:#242e38; border:1px solid var(--line); border-radius:8px; padding:8px 14px; }
+  button { cursor:pointer; transition: background .15s; }
+  button:hover { background:#2e3a46; }
+  button.accent { background:var(--accent); color:#1a1200; border-color:var(--accent); font-weight:600; }
+  kbd { background:#0b0f13; border:1px solid var(--line); border-radius:6px; padding:1px 8px; }
+  .time { font-size:32px; font-variant-numeric: tabular-nums; }
+  #pending { color:var(--accent); min-height:1.5em; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); font-size:18px; }
+  td button { padding:2px 10px; }
+  .hint { color:#c5d0da; font-size:18px; margin:8px 0 0; }
+  #toast { min-height:1.5em; color:var(--ok); }
+  input[type=number] { width:90px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pulse labeler</h1>
+  <span>Local only: the video never leaves this laptop</span>
+</header>
+<main>
+  <section class="panel">
+    <div id="empty"><div>
+      <p>Open a clip to start labeling</p>
+      <button class="accent" id="openBtn">Open MP4</button>
+    </div></div>
+    <video id="v" controls style="display:none"></video>
+    <input type="file" id="file" accept="video/mp4,video/*" hidden>
+    <div class="bar">
+      <span class="time" id="time">0.000 s</span>
+      <button id="back">◀ frame</button><button id="fwd">frame ▶</button>
+      <label>FPS <input type="number" id="fps" value="30" min="1" max="120" step="0.01"></label>
+    </div>
+    <div class="bar">
+      <button class="accent" id="startBtn"><kbd>L</kbd> lights start</button>
+      <button class="accent" id="stopBtn"><kbd>O</kbd> lights stop</button>
+      <button id="noteBtn"><kbd>N</kbd> note</button>
+      <button id="noEventBtn">Clip has no event</button>
+    </div>
+    <p id="pending"></p>
+    <p class="hint"><kbd>Space</kbd> play/pause &nbsp; <kbd>,</kbd> / <kbd>.</kbd> or <kbd>←</kbd> / <kbd>→</kbd> step one frame &nbsp; <kbd>Shift</kbd> + arrows jump 1 s</p>
+  </section>
+
+  <aside class="panel">
+    <div class="bar" style="margin-top:0">
+      <label>Split <select id="split"><option>tune</option><option>test</option></select></label>
+      <label>Kind <select id="kind">
+        <option>active</option><option>trap-billboard</option><option>trap-turn-signal</option>
+        <option>trap-brake</option><option>trap-traffic-light</option><option>lights-off</option><option>other</option>
+      </select></label>
+    </div>
+    <p id="clipName" class="hint">No clip loaded</p>
+    <table>
+      <thead><tr><th>start</th><th>end</th><th>kind</th><th>notes</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="bar">
+      <button class="accent" id="saveBtn">Download labels.csv</button>
+      <button id="copyBtn">Copy CSV</button>
+    </div>
+    <p id="toast"></p>
+    <p class="hint">Append these rows to <code>data/labels.csv</code>. Header: <code>clip,split,event_start_s,event_end_s,kind,notes</code></p>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const v = $('v');
+let clip = '', pendingStart = null, rows = [];
+const KEY = 'pulse-labels-v1';
+
+function load() { try { rows = JSON.parse(localStorage.getItem(KEY)) || []; } catch { rows = []; } }
+function persist() { localStorage.setItem(KEY, JSON.stringify(rows)); }
+const fmt = t => (t === '' ? '' : Number(t).toFixed(3));
+const now = () => v.currentTime;
+
+function render() {
+  $('rows').innerHTML = '';
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${fmt(r.start)}</td><td>${fmt(r.end)}</td><td>${r.kind}</td><td></td><td><button>✕</button></td>`;
+    tr.children[3].textContent = r.notes;
+    tr.children[4].firstChild.onclick = () => { rows.splice(i, 1); persist(); render(); };
+    tr.children[0].onclick = () => { if (r.start !== '') v.currentTime = r.start; };
+    $('rows').appendChild(tr);
+  });
+}
+function setPending() {
+  $('pending').textContent = pendingStart === null ? '' : `Lights started at ${fmt(pendingStart)} s. Press O when they stop.`;
+}
+function needClip() { if (!clip) { toast('Open a clip first', true); return true; } return false; }
+function toast(msg, bad) { const t = $('toast'); t.style.color = bad ? 'var(--bad)' : 'var(--ok)'; t.textContent = msg; }
+
+function addRow(start, end, notes = '') {
+  rows.push({ clip, split: $('split').value, start, end, kind: $('kind').value, notes });
+  persist(); render();
+}
+function markStart() { if (needClip()) return; pendingStart = now(); setPending(); }
+function markStop() {
+  if (needClip()) return;
+  if (pendingStart === null) { toast('Press L first', true); return; }
+  addRow(pendingStart, Math.max(now(), pendingStart)); pendingStart = null; setPending(); toast('Event saved');
+}
+function note() {
+  if (needClip()) return;
+  const text = prompt('Note for the last row (or this moment):', '');
+  if (text === null) return;
+  if (rows.length && rows[rows.length - 1].clip === clip) rows[rows.length - 1].notes = text;
+  else addRow('', '', text);
+  persist(); render();
+}
+function noEvent() { if (needClip()) return; addRow('', ''); toast('Saved as clip with no event'); }
+function step(frames) { v.pause(); v.currentTime = Math.max(0, v.currentTime + frames / Number($('fps').value || 30)); }
+
+const csvEsc = s => /[",\n]/.test(s) ? `"${String(s).replace(/"/g, '""')}"` : String(s);
+function csv() {
+  const head = 'clip,split,event_start_s,event_end_s,kind,notes';
+  return [head, ...rows.map(r => [r.clip, r.split, fmt(r.start), fmt(r.end), r.kind, r.notes].map(csvEsc).join(','))].join('\n') + '\n';
+}
+
+$('openBtn').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  clip = f.name.replace(/\.[^.]+$/, '');
+  v.src = URL.createObjectURL(f); v.style.display = 'block'; $('empty').style.display = 'none';
+  $('clipName').textContent = 'Clip: ' + clip; pendingStart = null; setPending();
+  if ('requestVideoFrameCallback' in v) { // estimate real FPS from frame timestamps
+    let last = null, diffs = [];
+    const cb = (_, m) => {
+      if (last !== null && m.mediaTime > last) diffs.push(m.mediaTime - last);
+      last = m.mediaTime;
+      if (diffs.length < 8) v.requestVideoFrameCallback(cb);
+      else { const d = diffs.sort((a, b) => a - b)[4]; $('fps').value = (1 / d).toFixed(2); }
+    };
+    v.requestVideoFrameCallback(cb);
+  }
+};
+v.addEventListener('timeupdate', () => $('time').textContent = fmt(now()) + ' s');
+v.addEventListener('seeked', () => $('time').textContent = fmt(now()) + ' s');
+$('back').onclick = () => step(-1); $('fwd').onclick = () => step(1);
+$('startBtn').onclick = markStart; $('stopBtn').onclick = markStop;
+$('noteBtn').onclick = note; $('noEventBtn').onclick = noEvent;
+$('copyBtn').onclick = () => navigator.clipboard.writeText(csv()).then(() => toast('CSV copied'));
+$('saveBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' }));
+  a.download = 'labels.csv'; a.click(); toast('labels.csv downloaded');
+};
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) && e.target.type !== 'range') return;
+  const k = e.key.toLowerCase(), big = e.shiftKey ? 1 : 0;
+  if (k === 'l') markStart();
+  else if (k === 'o') markStop();
+  else if (k === 'n') { e.preventDefault(); note(); }
+  else if (k === ' ') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  else if (k === ',' || k === 'arrowleft') { e.preventDefault(); big ? (v.currentTime -= 1) : step(-1); }
+  else if (k === '.' || k === 'arrowright') { e.preventDefault(); big ? (v.currentTime += 1) : step(1); }
+});
+load(); render();
+</script>
+</body>
+</html>

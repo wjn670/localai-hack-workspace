@@ -1,0 +1,120 @@
+{"frame": 0, "t": 0.0, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 1, "t": 0.067, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 2, "t": 0.133, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 3, "t": 0.2, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 4, "t": 0.267, "fps": 33.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 5, "t": 0.333, "fps": 33.3, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 6, "t": 0.4, "fps": 33.2, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 7, "t": 0.467, "fps": 33.1, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 8, "t": 0.533, "fps": 33.0, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 9, "t": 0.6, "fps": 32.9, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 10, "t": 0.667, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 11, "t": 0.733, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 12, "t": 0.8, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 13, "t": 0.867, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 14, "t": 0.933, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 15, "t": 1.0, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 16, "t": 1.067, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 17, "t": 1.133, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 18, "t": 1.2, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 19, "t": 1.267, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 20, "t": 1.333, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 21, "t": 1.4, "fps": 32.7, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 22, "t": 1.467, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 23, "t": 1.533, "fps": 32.9, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 24, "t": 1.6, "fps": 33.1, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 25, "t": 1.667, "fps": 33.2, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 26, "t": 1.733, "fps": 33.3, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 27, "t": 1.8, "fps": 33.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 28, "t": 1.867, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 29, "t": 1.933, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 30, "t": 2.0, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 31, "t": 2.067, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 32, "t": 2.133, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 33, "t": 2.2, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 34, "t": 2.267, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 35, "t": 2.333, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 36, "t": 2.4, "fps": 33.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 37, "t": 2.467, "fps": 33.3, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 38, "t": 2.533, "fps": 33.2, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 39, "t": 2.6, "fps": 33.0, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 40, "t": 2.667, "fps": 32.9, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 41, "t": 2.733, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 42, "t": 2.8, "fps": 32.7, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 43, "t": 2.867, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 44, "t": 2.933, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": [{"track_id": 5, "state": "SUSPECT", "certainty": 0.12, "reason": "amber 1.5 Hz, low corner: turn signal"}]}
+{"frame": 45, "t": 3.0, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 46, "t": 3.067, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 47, "t": 3.133, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 48, "t": 3.2, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 49, "t": 3.267, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 50, "t": 3.333, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 51, "t": 3.4, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 52, "t": 3.467, "fps": 32.7, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 53, "t": 3.533, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 54, "t": 3.6, "fps": 32.9, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 55, "t": 3.667, "fps": 33.0, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 56, "t": 3.733, "fps": 33.1, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 57, "t": 3.8, "fps": 33.2, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 58, "t": 3.867, "fps": 33.3, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 59, "t": 3.933, "fps": 33.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 60, "t": 4.0, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 61, "t": 4.067, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 62, "t": 4.133, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 63, "t": 4.2, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 64, "t": 4.267, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 65, "t": 4.333, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 66, "t": 4.4, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 67, "t": 4.467, "fps": 33.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 68, "t": 4.533, "fps": 33.3, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 69, "t": 4.6, "fps": 33.2, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 70, "t": 4.667, "fps": 33.1, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 71, "t": 4.733, "fps": 33.0, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 72, "t": 4.8, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 73, "t": 4.867, "fps": 32.7, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 74, "t": 4.933, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 75, "t": 5.0, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 76, "t": 5.067, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 77, "t": 5.133, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 78, "t": 5.2, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 79, "t": 5.267, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 80, "t": 5.333, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 81, "t": 5.4, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 82, "t": 5.467, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 83, "t": 5.533, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 84, "t": 5.6, "fps": 32.7, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 85, "t": 5.667, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 86, "t": 5.733, "fps": 33.0, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 87, "t": 5.8, "fps": 33.1, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 88, "t": 5.867, "fps": 33.2, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 89, "t": 5.933, "fps": 33.3, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 90, "t": 6.0, "fps": 33.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 91, "t": 6.067, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 92, "t": 6.133, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 93, "t": 6.2, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 94, "t": 6.267, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 95, "t": 6.333, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 96, "t": 6.4, "fps": 33.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 97, "t": 6.467, "fps": 33.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 98, "t": 6.533, "fps": 33.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 99, "t": 6.6, "fps": 33.3, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 100, "t": 6.667, "fps": 33.2, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 101, "t": 6.733, "fps": 33.1, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 102, "t": 6.8, "fps": 33.0, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 103, "t": 6.867, "fps": 32.9, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 104, "t": 6.933, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 105, "t": 7.0, "fps": 32.7, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 106, "t": 7.067, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 107, "t": 7.133, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 108, "t": 7.2, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 109, "t": 7.267, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 110, "t": 7.333, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 111, "t": 7.4, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 112, "t": 7.467, "fps": 32.4, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 113, "t": 7.533, "fps": 32.5, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 114, "t": 7.6, "fps": 32.6, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 115, "t": 7.667, "fps": 32.7, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 116, "t": 7.733, "fps": 32.8, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 117, "t": 7.8, "fps": 32.9, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 118, "t": 7.867, "fps": 33.0, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}
+{"frame": 119, "t": 7.933, "fps": 33.1, "devices": {"detector": "GPU", "classifier": "NPU"}, "emergency_active": false, "vehicles": [], "candidates": []}

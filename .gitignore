@@ -10,3 +10,14 @@ __pycache__/
 *.p12
 id_rsa*
 id_ed25519*
+
+# Videos and big model files stay out of git (shared Drive)
+*.mp4
+*.mov
+*.avi
+*.mkv
+outputs/
+ai/models/*.bin
+ai/models/*.pt
+runs/
+!frontend/mock/*.mp4

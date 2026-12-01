@@ -1,25 +1,26 @@
-# Frontend rules (read with the root AGENTS.md)
+# Frontend + eval rules (read with the root AGENTS.md and team/C_frontend.md)
 
-This screen is what the jury judges in the first 10 seconds. It must look finished, calm and confident,
-and it must make "this runs locally" obvious without anyone explaining it.
+The viewer is the screen we present from. The jury judges by eye in seconds, so every decision the
+system makes must be visible: state, certainty, lightbar, motion, FPS, devices.
 
 ## Build order
-1. Build the whole demo flow against `src/mock-api` (fake responses that match the contract in SPEC.md).
-2. Switch to the real backend with one config flag (`VITE_USE_MOCK=false` or similar). Keep the mock: it is the stage backup.
+1. Mock files in `frontend/mock/` matching SPEC.md section 2 exactly. Build everything against them.
+2. Swap in real outputs (`outputs/` from `backend/run_dev.py` or the shared Drive). Keep the mocks.
 3. Only then polish.
 
+## Tech
+- Static HTML + JS + CSS, no build step, opens from disk or `python -m http.server`.
+- A charts library from a CDN is fine (pin the version). Videos must be H.264.
+- `eval/score.py`: Python 3 + standard library (+ numpy if needed). Prints a table, writes `eval/results.json`.
+
 ## Design rules
-- One hero screen for the demo moment. Everything else is secondary or cut.
 - Projector-safe: test at 1280x720. Body text 18px+, headings 32px+, strong contrast, no thin grey text.
-- One accent colour, one font family (e.g. Inter), generous spacing. No gradients-everywhere or emoji UI.
-- Streaming: AI text appears word by word. Never a blank screen; show a skeleton or a short status line.
-- Make local visible: a small persistent badge "Running on this laptop · 0 bytes sent" and the live
-  response time or tokens/s.
-- Realistic demo data only, no lorem ipsum. Use the same sample the pitch tells the story about.
-- Every state designed: empty, loading, answer, error (friendly line + retry, never a stack trace).
-- Motion: subtle, 150-250 ms, only on things that change. Nothing bouncing.
-- Before/after or "without us / with us" view if the idea allows it: juries remember contrasts.
+- One accent colour, one font family (e.g. Inter), generous spacing. Nothing bouncing.
+- Fixed colours everyone uses: CONFIRMED red, SUSPECT amber, lightbar cyan, no-alert grey/green.
+- Persistent badge: "Runs on this laptop · iGPU + NPU · 0 bytes to the cloud" + live FPS.
+- Every state designed: no file loaded, loading, playing, error (friendly line, never a stack trace).
+- Real demo data only. Contrasts win: "naive detector vs ours" and the trap gallery.
 
 ## Working with the team
-- Only edit files in `frontend/`. Need a backend change? Write it in PLAN.md for lane "backend".
-- After any visible change: take a screenshot, and add a PITCH_NOTES.md line if the jury will see it.
+- Only edit `frontend/` and `eval/`. Need a backend or AI change? Write it in PLAN.md for that lane.
+- After any visible change: screenshot, and a PITCH_NOTES.md line if the jury will see it.

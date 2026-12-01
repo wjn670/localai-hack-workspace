@@ -199,6 +199,11 @@ push_results() {
 review_clip() {
   local name="$1" video="$2" logic="${LOGIC%%,*}" out
   out="results/feedback/${name}__$logic.json"
+  # Test clips measure the final result: they must never become training data.
+  if [ "$(clip_field "$name" 5)" = "test" ]; then
+    echo "review: $name is a locked test clip, no marking"
+    return 0
+  fi
   python3 backend/dlstreamer/review.py "$video" "outputs/gst/$name.debug.jsonl" "$out" --logic "$logic" || return 0
   python3 -c 'import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))

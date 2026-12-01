@@ -20,45 +20,52 @@ tracker:
 flash:
   # Region of interest, relative to the vehicle box
   roi_top_fraction: 0.6   # analyse the top part of the box
-  roi_expand_up: 0.12     # lightbars sit above the roof line of the box
+  roi_expand_up: 0.25     # lightbars sit on/above the roof line; the outer ring of cells is ignored
   roi_expand_side: 0.04
   roi_max_px: 192         # longest ROI side after downscale (speed)
-  grid: [32, 16]          # pulse map resolution (width, height) in vehicle coordinates
+  grid: [24, 12]          # cells (width, height) over the region; each cell is judged on its own
 
-  # Colour masks (OpenCV HSV: H 0-179, S and V 0-255)
-  s_min: 90
-  v_min: 120
-  soft: 40                # S and V fade in over this range above their minimum (less flicker)
-  red_h: [172, 8]         # wraps around 0
+  # Colours (OpenCV HSV: H 0-179, S and V 0-255). Cameras turn blue LEDs cyan and red+blue violet.
+  s_min: 70
+  v_min: 140
+  soft: 40                # S and V fade in over this range above their minimum
+  red_h: [160, 8]         # pink/violet-red through red (wraps around 0)
   amber_h: [9, 32]
-  blue_h: [95, 135]
+  blue_h: [82, 159]       # cyan through blue to violet
+  white_core: 0.6         # overexposed white lamp centres count this much, next to coloured light
+  white_v_min: 235
+  white_s_max: 60
   normalize_by_global_brightness: true
   global_brightness_floor: 0.15
 
-  # Temporal analysis
+  # A cell flashes when its light is bright, goes almost dark, and repeats at an emergency rate
   window_s: 1.2           # how much history is analysed
   min_span_s: 0.2         # need at least this much history
-  cell_rise_rel: 0.15     # a grid cell pulses only if it rises this far above its own steady level
-  cell_floor: 0.01        # ...plus this much (sensor noise in dark cells)
-  amp_min: 0.004          # minimum on/off swing of the pulsing light (share of the ROI)
-  amp_full: 0.03          # swing that counts as full strength
-  min_depth: 0.5          # a flash must drop by this share of its peak between pulses
-  noise_rel: 0.06         # the swing must exceed this share of the vehicle's steady colour
-                          # (a painted stripe shimmers ~3% when the box jitters, real flashes 13-18%)
-  hysteresis: 0.2         # on/off band around the midpoint, as a share of the swing
-  min_hz: 2.0             # turn signals and hazards blink at 1-2 Hz; emergency lights are faster
+  peak_min: 0.25          # minimum peak light energy in the cell (0..1)
+  peak_full: 0.6          # peak that counts as full strength
+  depth_min: 0.7          # light must drop by this share of its peak between flashes
+                          # (LED tail lights that flicker on camera only dim ~20-50%)
+  min_bright_corr: 0.3    # colour and brightness of a flashing lamp must rise and fall together
+  steady_radius: 2        # cells around a flashing cell that must not hold steady light of that colour
+  steady_percentile: 30   # light level reached in 70% of the window counts as steady
+  recent_steady_s: 0.35   # lit without a break for this long = steady too (brake light just switched on)
+  steady_max_rel: 0.5     # ...steady light up to this share of the flash peak is allowed (glow, reflections)
+  min_state_s: 0.05       # an on or off phase must last this long (kills 1-frame glitches at 30 fps)
+  on_level: 0.65          # above trough + this share of the swing = on
+  off_level: 0.3          # below trough + this share of the swing = off
+  min_transitions: 3      # on-off-on = flashing. Lower = faster alert, more false alarms
+  min_cycle_span_s: 0.15  # the on/off changes must spread over at least this long
+  full_transitions: 6
+  min_hz: 1.8             # turn signals and hazards blink at 1-1.7 Hz; emergency lights are faster
   max_hz: 13.0
-  min_transitions: 3      # on-off-on = confirmed. Lower = faster alert, more false alarms
-  full_transitions: 6     # transitions that count as full strength
   max_gap_s: 0.6          # no on/off change for this long = not flashing any more
-  amber_dominance: 1.5    # amber swing this many times the red/blue swing = turn signal, reject
-
-  # Lightbar box (pixels that actually pulse)
-  cell_rel: 0.35          # a cell pulses if its swing is this share of the strongest cell
-  cell_amp_min: 0.02
+  amber_dominance: 1.2    # flashing amber this much brighter than red/blue = turn signal, reject
+  group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
 
 fusion:
+  min_report_certainty: 0.5 # alert (JSON + screen) only from this certainty up; below it stays invisible
+  lightbar_rel_y: 0.1     # lamps shared by two vehicles belong to the one where they sit this high
   w_flash: 0.75           # certainty = w_flash * flash score + w_det * detector score
   w_det: 0.25
   alternation_bonus: 0.15 # left/right or red/blue alternating
@@ -75,7 +82,8 @@ motion:
   rate: 0.15              # box area growth per second: above = approaching, below minus = receding
 
 overlay:
-  draw_idle_tracks: true  # thin grey boxes on vehicles that are not emergencies
+  draw_idle_tracks: false # thin grey boxes on ordinary vehicles (debug only)
+  draw_suspect: false     # amber boxes on vehicles that might start flashing (debug only)
   sparkline: true
 
 runtime:

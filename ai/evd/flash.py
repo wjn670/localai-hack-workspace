@@ -1,24 +1,34 @@
-"""Flash analysis: reads the pulse of the lights on one tracked vehicle.
+"""Flash analysis: finds the lamps that really flash on one tracked vehicle.
 
 A single frame can show an ambulance, but only time shows that its lights are
-flashing. The top of the vehicle's box is cut into a small grid that moves with the
-vehicle. Each cell remembers its own steady colour level; only light that rises
-clearly above that level counts as "pulsing". We then count the on/off changes of
-the pulsing light.
+flashing. The top of the vehicle's box is cut into a grid that moves with the vehicle,
+and every cell is judged on its own:
+
+    a cell FLASHES when its coloured light
+      - is bright at its peak (`peak_min`),
+      - goes almost completely dark between flashes (`depth_min`),
+      - does so several times (`min_transitions`) over a real stretch of time
+        (`min_cycle_span_s`), at an emergency-light rate (`min_hz`..`max_hz`).
+
+Flashing cells that touch form one lamp group; its tight outline is the lightbar box.
+The decision is made on that lamp group, never on the vehicle as a whole.
 
 Why it resists the usual traps:
-- brake lights, traffic lights, a red or blue car body, the stripes of a parked
-  ambulance: steady, so they become each cell's own baseline and disappear;
-- a jittery box sliding over a coloured body (a blue bus, a red fire engine, police
-  livery): a cell is compared with the steady level of its neighbours too, the outer
-  ring of cells is ignored, and the swing must stand out from the steady colour (`noise_rel`);
-- a light that comes on and stays on, or only wobbles in brightness: a flash must drop
-  back to (almost) nothing between pulses (`min_depth`);
-- turn signals and hazards: amber, and slower than `min_hz`;
-- exposure changes: every colour is divided by the frame's brightness;
-- our own car moving: the grid is cut relative to the tracked box.
+- brake and tail lights, LED signs, painted stripes: steady, or they only dim
+  (LED flicker on camera) instead of going dark -> fail `depth_min`;
+- a steady lamp sliding between cells as the box jitters: every cell is read with
+  its neighbours (3x3 max), so a shift of one cell changes nothing; a state must also
+  last `min_state_s`, so single-frame glitches never count;
+- colour that "disappears" because another light outshines it (a turn signal's glow
+  turning a blue body orange): a real lamp goes off by getting darker, so the colour
+  must rise and fall together with the brightness (`min_bright_corr`);
+- turn signals, hazards, work beacons: amber, and slower than `min_hz`;
+- exposure changes: every colour is divided by the frame's brightness.
 
-The cells that pulse give the lightbar box.
+Colours as cameras record emergency LEDs: the centre of a lamp is often overexposed
+to white, with the real colour only in its rim; blue comes out cyan, red+blue mixes to
+violet. So "blue" spans cyan..violet, and bright white cores count when coloured light
+surrounds them.
 """
 from __future__ import annotations
 
@@ -31,37 +41,65 @@ import numpy as np
 
 from .types import Box
 
-RED, BLUE, AMBER = 0, 1, 2  # colour maps
+RED, BLUE, AMBER, BRIGHT = 0, 1, 2, 3  # maps: colours and brightness
 
 
 @dataclass
 class FlashFeatures:
     score: float = 0.0  # 0-1, strength of the flashing evidence
-    first_flash: bool = False  # at least one clear flash in red or blue
-    flashing: bool = False  # enough on/off changes at an emergency-light rate
+    first_flash: bool = False  # a lamp started to flash
+    flashing: bool = False  # a lamp flashes like an emergency light
     hz: float = 0.0
     transitions: int = 0
-    amplitude: float = 0.0
+    amplitude: float = 0.0  # peak brightness of the best lamp group
+    depth: float = 0.0  # how dark it gets between flashes (1 = fully off)
     colors: List[str] = field(default_factory=list)
     alternating: bool = False
     amber: bool = False
-    pulse: float = 0.0  # pulsing red+blue light right now (the viewer plots this)
+    pulse: float = 0.0  # light of the best lamp group right now (the viewer plots this)
     lightbar_box: Optional[Box] = None
     reason: str = "no light activity"
-    # For inspection (ai/tools/inspect.py), not used by the decision:
+    # For inspection (ai/tools/xray.py), not used by the decision:
     roi: Optional[Tuple[int, int, int, int]] = None  # analysed region in frame pixels
-    cells: Optional[np.ndarray] = None  # pulsing red+blue light per grid cell, latest frame
-    series: Dict[str, np.ndarray] = field(default_factory=dict)  # t, red, blue, left, right over the window
+    cells: Optional[np.ndarray] = None  # flash strength per grid cell
+    series: Dict[str, np.ndarray] = field(default_factory=dict)  # t, red, blue, left, right
+
+
+def light_maps(bgr: np.ndarray, c: dict) -> np.ndarray:
+    """(4, h, w) float32: red, blue and amber light energy per pixel, and brightness, 0..1."""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    hue = hsv[..., 0]
+    sat = hsv[..., 1].astype(np.float32)
+    val = hsv[..., 2].astype(np.float32)
+    soft = float(c["soft"])
+    vis = np.clip((val - c["v_min"]) / soft, 0, 1)
+    coloured = np.clip((sat - c["s_min"]) / soft, 0, 1) * vis * (sat / 255.0) * (val / 255.0)
+    red = np.where((hue >= c["red_h"][0]) | (hue <= c["red_h"][1]), coloured, 0.0)
+    blue = np.where((hue >= c["blue_h"][0]) & (hue <= c["blue_h"][1]), coloured, 0.0)
+    amber = np.where((hue >= c["amber_h"][0]) & (hue <= c["amber_h"][1]), coloured, 0.0)
+    if c.get("white_core", 0) > 0:
+        # Overexposed lamp centres: nearly white and very bright. They count for the colour
+        # found around them (a small dilation), so a white headlight on its own adds nothing.
+        white = np.clip((val - c["white_v_min"]) / max(255.0 - c["white_v_min"], 1.0), 0, 1) * \
+            (sat <= c["white_s_max"])
+        k = np.ones((5, 5), np.uint8)
+        near_red = cv2.dilate((red > 0.05).astype(np.uint8), k).astype(bool)
+        near_blue = cv2.dilate((blue > 0.05).astype(np.uint8), k).astype(bool)
+        w = float(c["white_core"]) * white
+        red = red + np.where(near_red & ~near_blue, w, 0.0)
+        blue = blue + np.where(near_blue, w, 0.0)
+    return np.stack([red, blue, amber, val / 255.0]).astype(np.float32)
 
 
 @dataclass
-class _Channel:
-    amplitude: float = 0.0
-    ok: bool = False  # the swing is large enough to mean something
-    transitions: int = 0
-    hz: float = 0.0
-    last_change_t: float = -1e9
-    rises: int = 0
+class _Cells:
+    """Per-cell temporal statistics over the window."""
+    peak: np.ndarray
+    depth: np.ndarray
+    transitions: np.ndarray
+    hz: np.ndarray
+    flashing: np.ndarray  # bool: the cell passes every test
+    started: np.ndarray  # bool: bright, deep and at least one clear rise (early warning)
 
 
 class FlashAnalyzer:
@@ -72,8 +110,7 @@ class FlashAnalyzer:
         self.alternation_bonus = alternation_bonus
         self.grid_w, self.grid_h = int(cfg["grid"][0]), int(cfg["grid"][1])
         self._t: Deque[float] = deque()
-        self._maps: Deque[np.ndarray] = deque()  # (3, grid_h, grid_w): red, blue, amber energy
-        self._steady: Deque[np.ndarray] = deque()  # the same maps, widened to forgive small shifts
+        self._maps: Deque[np.ndarray] = deque()  # (3, grid_h, grid_w), already 3x3-max-pooled
         self._bar: Optional[np.ndarray] = None  # smoothed lightbar, as fractions of the region
 
     # ------------------------------------------------------------------ region
@@ -91,87 +128,78 @@ class FlashAnalyzer:
             return None
         return rx1, ry1, rx2, ry2
 
-    # --------------------------------------------------------------- one frame
-    def _measure(self, crop: np.ndarray, norm: float) -> Tuple[np.ndarray, np.ndarray]:
-        """Colour energy of the region on the grid, and its shift-tolerant version."""
+    def _measure(self, crop: np.ndarray, norm: float) -> np.ndarray:
         c = self.c
         longest = max(crop.shape[:2])
         if longest > c["roi_max_px"]:
             scale = c["roi_max_px"] / longest
             crop = cv2.resize(crop, (max(4, int(crop.shape[1] * scale)), max(3, int(crop.shape[0] * scale))),
                               interpolation=cv2.INTER_AREA)
-        hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-        hue, sat, val = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-        sat_f, val_f = sat.astype(np.float32), val.astype(np.float32)
-        # Soft thresholds: a pixel near the limit fades in instead of flickering on and off.
-        lit = np.clip((sat_f - c["s_min"]) / c["soft"], 0.0, 1.0) * np.clip((val_f - c["v_min"]) / c["soft"], 0.0, 1.0)
-        weight = lit * sat_f * val_f * (norm / 65025.0)
-        masks = (
-            (hue >= c["red_h"][0]) | (hue <= c["red_h"][1]),
-            (hue >= c["blue_h"][0]) & (hue <= c["blue_h"][1]),
-            (hue >= c["amber_h"][0]) & (hue <= c["amber_h"][1]),
-        )
-        size = (self.grid_w, self.grid_h)
-        maps = np.stack([cv2.resize(np.where(m, weight, 0.0).astype(np.float32), size,
-                                    interpolation=cv2.INTER_AREA) for m in masks])
-        # A cell is later compared with the steady level of its neighbourhood, at least one
-        # source pixel wide, so a box that jitters over a coloured edge does not look like a flash.
-        kx = 2 * int(np.ceil(self.grid_w / crop.shape[1])) + 1
-        ky = 2 * int(np.ceil(self.grid_h / crop.shape[0])) + 1
-        kernel = np.ones((ky, kx), np.uint8)
-        steady = np.stack([cv2.dilate(m, kernel) for m in maps])
-        return maps, steady
+        maps = light_maps(crop, c) * norm
+        h, w = maps.shape[1:]
+        # Max (not mean) per cell: a small lamp keeps its full brightness instead of being averaged away.
+        if h >= self.grid_h and w >= self.grid_w:
+            gx = np.linspace(0, w, self.grid_w + 1).astype(int)
+            gy = np.linspace(0, h, self.grid_h + 1).astype(int)
+            rows = np.maximum.reduceat(maps, gy[:-1], axis=1)
+            cells = np.maximum.reduceat(rows, gx[:-1], axis=2)
+        else:
+            cells = np.stack([cv2.resize(m, (self.grid_w, self.grid_h), interpolation=cv2.INTER_NEAREST)
+                              for m in maps])
+        # Read every cell together with its neighbours: a lamp that shifts by one cell stays put.
+        kernel = np.ones((3, 3), np.uint8)
+        return np.stack([cv2.dilate(m, kernel) for m in cells]).astype(np.float32)
 
-    # ------------------------------------------------------------ one channel
-    def _channel(self, ts: np.ndarray, x: np.ndarray, steady: float) -> _Channel:
-        """`x`: pulsing light over time. `steady`: how much of that colour is always there."""
+    # --------------------------------------------------------------- per cell
+    def _cells(self, ts: np.ndarray, x: np.ndarray) -> _Cells:
+        """x: (samples, h, w) light energy of one colour group."""
         c = self.c
-        ch = _Channel()
-        # Second-largest and second-smallest value: a real flash can be a single frame long,
-        # while one noisy frame is ignored.
-        robust = x.size >= 8
-        hi = float(np.partition(x, -2)[-2]) if robust else float(x.max())
-        lo = float(np.partition(x, 1)[1]) if robust else float(x.min())
-        ch.amplitude = max(hi - lo, 0.0)
-        # A flash goes dark between pulses. A steady light that only wobbles does not.
-        # It must also stand out from the steady colour, whose edges shimmer when the box jitters.
-        ch.ok = ch.amplitude >= max(c["amp_min"], c["noise_rel"] * steady) and \
-            ch.amplitude >= c["min_depth"] * hi
-        if not ch.ok:
-            return ch
-        mid, band = (hi + lo) / 2.0, c["hysteresis"] * ch.amplitude
-        sign = np.where(x > mid + band, 1, np.where(x < mid - band, -1, 0))
-        idx = np.nonzero(sign)[0]
-        if idx.size < 2:
-            return ch
-        s = sign[idx]
-        change = np.nonzero(s[1:] != s[:-1])[0] + 1
-        ch.transitions = int(change.size)
-        if ch.transitions:
-            times = ts[idx[change]]
-            ch.last_change_t = float(times[-1])
-            ch.rises = int((s[change] > 0).sum())
-            if ch.transitions >= 2 and times[-1] > times[0]:
-                ch.hz = float((ch.transitions - 1) / (2.0 * (times[-1] - times[0])))
-        return ch
-
-    # ------------------------------------------------------------ lightbar box
-    def _lightbar(self, pulsing: np.ndarray, roi: Tuple[int, int, int, int]) -> Optional[Box]:
-        """`pulsing`: (samples, grid_h, grid_w) red+blue light above each cell's steady level."""
-        c = self.c
-        swing = pulsing.max(axis=0)
-        peak = float(swing.max())
-        if peak < c["cell_amp_min"]:
-            return None
-        ys, xs = np.nonzero(swing >= max(c["cell_rel"] * peak, c["cell_amp_min"]))
-        bar = np.array([xs.min() / self.grid_w, ys.min() / self.grid_h,
-                        (xs.max() + 1) / self.grid_w, (ys.max() + 1) / self.grid_h], dtype=np.float32)
-        a = c["lightbar_smooth"]
-        self._bar = bar if self._bar is None else a * self._bar + (1 - a) * bar
-        rx1, ry1, rx2, ry2 = roi
-        w, h = rx2 - rx1, ry2 - ry1
-        b = self._bar
-        return (rx1 + b[0] * w, ry1 + b[1] * h, rx1 + b[2] * w, ry1 + b[3] * h)
+        n = x.shape[0]
+        srt = np.sort(x, axis=0)
+        # Second-largest / second-smallest: one noisy frame changes nothing, a 1-frame flash still counts.
+        peak = srt[-2] if n >= 6 else srt[-1]
+        trough = srt[1] if n >= 6 else srt[0]
+        swing = peak - trough
+        depth = np.where(peak > 1e-6, swing / np.maximum(peak, 1e-6), 0.0)
+        hi_thr = trough + c["on_level"] * swing
+        lo_thr = trough + c["off_level"] * swing
+        state = np.where(x >= hi_thr[None], 1, np.where(x <= lo_thr[None], -1, 0)).astype(np.int8)
+        # A real lamp stays on or off for a while; a single-frame dropout (an edge flickering as
+        # the box jitters, a compression glitch) must not count. A new state counts once it has
+        # lasted `min_state_s` (in frames: 1 at 15 fps, 2 at 30 fps, 3 at 60 fps).
+        frame_dt = max(float(np.median(np.diff(ts))), 1e-3)
+        need = max(1, int(np.ceil(c["min_state_s"] / frame_dt - 1e-6)))
+        stable = state[0].copy()
+        cand = state[0].copy()
+        run = np.ones(x.shape[1:], np.int32)
+        transitions = np.zeros(x.shape[1:], np.int32)
+        rises = np.zeros(x.shape[1:], np.int32)
+        first = np.full(x.shape[1:], np.inf)
+        last = np.full(x.shape[1:], -np.inf)
+        for i in range(1, n):
+            s = state[i]
+            s = np.where(s == 0, cand, s)  # in-between level: keep the last clear reading
+            run = np.where(s == cand, run + 1, 1)
+            cand = s
+            switch = (cand != stable) & (cand != 0) & (run >= need)
+            counted = switch & (stable != 0)
+            # The change happened when the new state began, not when it was confirmed.
+            when = ts[max(i - need + 1, 0)]
+            transitions += counted
+            rises += counted & (cand > 0)
+            first = np.where(counted & np.isinf(first), when, first)
+            last = np.where(counted, when, last)
+            stable = np.where(switch, cand, stable)
+        any_change = transitions > 0
+        span = np.where(any_change, last - first, 0.0)
+        hz = np.where(transitions >= 2, (transitions - 1) / np.maximum(2.0 * span, 1e-6), 0.0)
+        bright = peak >= c["peak_min"]
+        deep = depth >= c["depth_min"]
+        recent = (ts[-1] - last) <= c["max_gap_s"]
+        flashing = bright & deep & recent & (transitions >= c["min_transitions"]) & \
+            (span >= c["min_cycle_span_s"]) & (hz >= c["min_hz"]) & (hz <= c["max_hz"])
+        started = bright & deep & recent & (rises >= 1)
+        return _Cells(peak, depth, transitions, hz, flashing, started)
 
     # ------------------------------------------------------------------ update
     def update(self, frame_bgr: np.ndarray, box: Box, t: float, global_brightness: float) -> FlashFeatures:
@@ -185,101 +213,151 @@ class FlashAnalyzer:
         norm = 1.0
         if c["normalize_by_global_brightness"]:
             norm = 1.0 / max(global_brightness, c["global_brightness_floor"])
-        maps, steady = self._measure(frame_bgr[roi[1]:roi[3], roi[0]:roi[2]], norm)
-
         self._t.append(t)
-        self._maps.append(maps)
-        self._steady.append(steady)
+        self._maps.append(self._measure(frame_bgr[roi[1]:roi[3], roi[0]:roi[2]], norm))
         while self._t and t - self._t[0] > c["window_s"]:
             self._t.popleft()
             self._maps.popleft()
-            self._steady.popleft()
         if len(self._t) < 4 or self._t[-1] - self._t[0] < c["min_span_s"]:
             f.reason = "collecting history"
             return f
 
-        # Light above each cell's own steady level, for the whole window: (samples, colour, h, w).
-        steady = np.stack(self._steady).min(axis=0)
-        baseline = steady * (1.0 + c["cell_rise_rel"]) + c["cell_floor"]
-        pulsing = np.clip(np.stack(self._maps) - baseline[None], 0.0, None)
-        # Ignore the outer ring: colour sliding in from outside the region has no baseline yet.
-        pulsing[:, :, [0, -1], :] = 0.0
-        pulsing[:, :, :, [0, -1]] = 0.0
-        emergency = pulsing[:, RED] + pulsing[:, BLUE]
-        steady_emergency = steady[RED] + steady[BLUE]
-        half = self.grid_w // 2
-        cells = float(self.grid_w * self.grid_h)
-
         ts = np.array(self._t)
-        red = self._channel(ts, pulsing[:, RED].mean(axis=(1, 2)), float(steady[RED].mean()))
-        blue = self._channel(ts, pulsing[:, BLUE].mean(axis=(1, 2)), float(steady[BLUE].mean()))
-        amber = self._channel(ts, pulsing[:, AMBER].mean(axis=(1, 2)), float(steady[AMBER].mean()))
-        left_series = emergency[:, :, :half].sum(axis=(1, 2)) / cells
-        right_series = emergency[:, :, half:].sum(axis=(1, 2)) / cells
-        left = self._channel(ts, left_series, float(steady_emergency[:, :half].sum() / cells))
-        right = self._channel(ts, right_series, float(steady_emergency[:, half:].sum() / cells))
+        series = np.stack(self._maps)  # (n, 3, h, w)
+        red_x, blue_x, amber_x = series[:, RED], series[:, BLUE], series[:, AMBER]
+        emergency = red_x + blue_x
+        cells = self._cells(ts, emergency)
+        amber_cells = self._cells(ts, amber_x)
 
-        # Turn signals, hazards, tow trucks: the amber swing dominates the red/blue one.
-        colour_amp = max(red.amplitude, blue.amplitude)
-        f.amber = amber.ok and amber.transitions >= 1 and amber.amplitude >= c["amber_dominance"] * colour_amp
+        # A real lamp gets darker when it goes off: its colour and brightness move together.
+        bright = series[:, BRIGHT]
+        e_c = emergency - emergency.mean(axis=0)
+        b_c = bright - bright.mean(axis=0)
+        denom = np.sqrt((e_c ** 2).sum(axis=0) * (b_c ** 2).sum(axis=0))
+        corr = np.where(denom > 1e-9, (e_c * b_c).sum(axis=0) / np.maximum(denom, 1e-9), 0.0)
+        lit_together = corr >= c["min_bright_corr"]
+        # The outer ring of cells has no neighbour outside the region, so anything sliding in and
+        # out at the edge (the next vehicle, a stripe) would look like a flash. The region is
+        # widened beyond the vehicle on purpose, so real lamps sit inside the ring.
+        inner = np.zeros_like(lit_together)
+        inner[1:-1, 1:-1] = True
+        # A real lamp has dark housing or other lamps around it, never a steadily lit patch of the
+        # same colour. A "flash" right next to steady colour is the edge of a coloured surface
+        # (car body, stripe, sign) sliding across the cell as the box moves.
+        # "Steady" = lit for most of the window (a flashing lamp is dark at least half the time),
+        # so a brake light that came on a moment ago already counts as steady.
+        steady = np.percentile(emergency, c["steady_percentile"], axis=0)
+        # ...and so does light that stayed on for the whole last moment: a lamp flashing at an
+        # emergency rate always goes dark within `recent_steady_s`.
+        recent = ts >= ts[-1] - c["recent_steady_s"]
+        if recent.sum() >= 3:
+            steady = np.maximum(steady, emergency[recent].min(axis=0))
+        r = int(c["steady_radius"])
+        steady_near = cv2.dilate(steady.astype(np.float32), np.ones((2 * r + 1, 2 * r + 1), np.uint8))
+        not_edge = steady_near < c["steady_max_rel"] * cells.peak
+        valid = lit_together & inner & not_edge
+        cells.flashing &= valid
+        cells.started &= valid
 
-        def strength(k: _Channel) -> float:
-            if not k.ok:
-                return 0.0
-            return min(k.amplitude / c["amp_full"], 1.0) * min(k.transitions / c["full_transitions"], 1.0)
+        candidates = cells.flashing | cells.started
+        strength = np.where(candidates, np.minimum(cells.peak / c["peak_full"], 1.0) * cells.depth, 0.0)
+        f.cells = strength
+        half = self.grid_w // 2
+        f.series = {"t": ts, "red": red_x.max(axis=(1, 2)), "blue": blue_x.max(axis=(1, 2)),
+                    "left": emergency[:, :, :half].max(axis=(1, 2)), "right": emergency[:, :, half:].max(axis=(1, 2))}
 
-        red_series, blue_series = pulsing[:, RED].mean(axis=(1, 2)), pulsing[:, BLUE].mean(axis=(1, 2))
-        channels = ((red, red_series), (blue, blue_series), (left, left_series), (right, right_series))
-        best, best_series = max(channels, key=lambda ks: (strength(ks[0]), ks[0].amplitude))
-        f.amplitude, f.transitions, f.hz = best.amplitude, best.transitions, best.hz
-        f.pulse = float(best_series[-1])  # the viewer plots the strongest pulsing channel
-        f.cells = emergency[-1]
-        f.series = {"t": ts, "red": red_series, "blue": blue_series, "left": left_series, "right": right_series}
-
-        # Left/right or red/blue taking turns is typical for a lightbar, never for shadows.
-        for (a, a_series), (b, b_series) in (((left, left_series), (right, right_series)),
-                                             ((red, red_series), (blue, blue_series))):
-            if a.ok and b.ok and a_series.std() > 0 and b_series.std() > 0:
-                if float(np.corrcoef(a_series, b_series)[0, 1]) < -0.3:
-                    f.alternating = True
-
-        # Colours of the light that pulses. Read from its amount, not its swing: two blue lamps
-        # taking turns keep the total blue constant, yet the lightbar is clearly blue.
-        peak = {"blue": float(blue_series.max()), "red": float(red_series.max())}
-        f.colors = [name for name, value in peak.items() if value > 0 and value >= 0.35 * max(peak.values())]
-
-        if f.amber:
-            f.reason = "amber blinker (turn signal, hazard or service vehicle)"
+        # Turn signals, hazards, work beacons: amber lamps flashing, brighter than any red/blue lamp.
+        amber_peak = float(np.where(amber_cells.flashing | amber_cells.started, amber_cells.peak, 0.0).max())
+        colour_peak = float(np.where(candidates, cells.peak, 0.0).max())
+        if amber_peak > 0 and amber_peak >= c["amber_dominance"] * colour_peak:
+            f.amber = True
+            f.reason = "amber blinker (turn signal, hazard or work beacon)"
             return f
-        if not best.ok:
-            f.reason = "lights steady or absent"
+
+        if not candidates.any():
+            bright = cells.peak >= c["peak_min"]
+            if (bright & (cells.depth >= c["depth_min"])).any():
+                f.reason = "lights changed, but not at an emergency rhythm"
+            elif bright.any():
+                f.reason = "lights dim but never go dark (steady or LED flicker)"
+            else:
+                f.reason = "no bright coloured light"
             return f
 
-        in_band = c["min_hz"] <= best.hz <= c["max_hz"]
-        recent = t - best.last_change_t <= c["max_gap_s"]
-        f.first_flash = best.rises >= 1 and recent
-        f.flashing = best.transitions >= c["min_transitions"] and in_band and recent
+        # Lamp groups: flashing/starting cells that touch. The best group decides.
+        # The lightbar is every strong lamp group together: left and right lamps that take turns
+        # don't touch, yet belong to the same bar. Weak groups (noise) are left out.
+        count, labels = cv2.connectedComponents(candidates.astype(np.uint8), connectivity=8)
+        groups = []
+        for label in range(1, count):
+            members = labels == label
+            groups.append(((int((members & cells.flashing).sum()), float(strength[members].sum())), members))
+        groups.sort(key=lambda g: g[0], reverse=True)
+        best_flashing, best_strength = groups[0][0]
+        group = np.zeros_like(candidates)
+        for (n_flashing, total), members in groups:
+            if (n_flashing > 0) == (best_flashing > 0) and total >= c["group_rel"] * best_strength:
+                group |= members
+        flashing_group = group & cells.flashing
 
-        score = 0.5 * min(best.amplitude / c["amp_full"], 1.0) + \
-            0.5 * min(best.transitions / c["full_transitions"], 1.0)
+        f.flashing = bool(flashing_group.any())
+        f.first_flash = True
+        use = flashing_group if f.flashing else group
+        f.transitions = int(cells.transitions[use].max())
+        rates = cells.hz[use]
+        f.hz = float(np.median(rates[rates > 0])) if (rates > 0).any() else 0.0
+        f.amplitude = float(cells.peak[use].max())
+        f.depth = float(cells.depth[use].max())
+        f.pulse = float(emergency[-1][group].max())
+
+        red_peak = float(red_x[:, group].max())
+        blue_peak = float(blue_x[:, group].max())
+        top = max(red_peak, blue_peak, 1e-9)
+        f.colors = [name for name, v in (("blue", blue_peak), ("red", red_peak)) if v >= 0.35 * top]
+
+        # Lamps taking turns (left/right or red/blue) are typical for a lightbar.
+        ys, xs = np.nonzero(group)
+        mid = (xs.min() + xs.max()) / 2.0
+        columns = np.arange(self.grid_w)[None]
+        left_mask, right_mask = group & (columns < mid), group & (columns > mid)
+        pairs = []
+        if left_mask.any() and right_mask.any():
+            pairs.append((emergency[:, left_mask].max(axis=1), emergency[:, right_mask].max(axis=1)))
+        if red_peak > 0 and blue_peak > 0:
+            pairs.append((red_x[:, group].max(axis=1), blue_x[:, group].max(axis=1)))
+        for a, b in pairs:
+            if a.std() > 0 and b.std() > 0 and float(np.corrcoef(a, b)[0, 1]) < -0.3:
+                f.alternating = True
+
+        score = 0.4 * min(f.amplitude / c["peak_full"], 1.0) * f.depth + \
+            0.6 * min(f.transitions / c["full_transitions"], 1.0)
         if f.alternating:
             score += self.alternation_bonus
-        if best.transitions >= 2 and not in_band:
-            score *= 0.4
-        if not recent:
-            score *= 0.3
+        if not f.flashing:
+            score *= 0.5
         f.score = float(min(max(score, 0.0), 1.0))
 
-        f.lightbar_box = self._lightbar(emergency, roi) if (f.first_flash or f.flashing) else None
+        # Lightbar box: tight outline of the lamp group. Cells were widened by one neighbour, so
+        # shrink the outline back by one cell on each side where the group is big enough.
+        gx1, gx2 = int(xs.min()), int(xs.max())
+        gy1, gy2 = int(ys.min()), int(ys.max())
+        if gx2 - gx1 >= 2:
+            gx1, gx2 = gx1 + 1, gx2 - 1
+        if gy2 - gy1 >= 2:
+            gy1, gy2 = gy1 + 1, gy2 - 1
+        bar = np.array([gx1 / self.grid_w, gy1 / self.grid_h, (gx2 + 1) / self.grid_w, (gy2 + 1) / self.grid_h],
+                       dtype=np.float32)
+        a = c["lightbar_smooth"]
+        self._bar = bar if self._bar is None else a * self._bar + (1 - a) * bar
+        rx1, ry1, rx2, ry2 = roi
+        b = self._bar
+        f.lightbar_box = (rx1 + b[0] * (rx2 - rx1), ry1 + b[1] * (ry2 - ry1),
+                          rx1 + b[2] * (rx2 - rx1), ry1 + b[3] * (ry2 - ry1))
 
         colours = "/".join(f.colors) or "light"
         if f.flashing:
-            f.reason = "%d on/off changes at %.1f Hz, %s%s" % (
-                best.transitions, best.hz, colours, ", alternating" if f.alternating else "")
-        elif best.transitions >= c["min_transitions"] and not in_band:
-            f.reason = "blinks at %.1f Hz, outside the emergency range" % best.hz
-        elif f.first_flash:
-            f.reason = "%d flash(es) in %s, no full cycle yet" % (best.rises, colours)
+            f.reason = "lamp flashes %d on/off at %.1f Hz, %s, %d%% dark between%s" % (
+                f.transitions, f.hz, colours, round(100 * f.depth), ", alternating" if f.alternating else "")
         else:
-            f.reason = "lights stopped changing"
+            f.reason = "lamp started flashing (%s), waiting for a full cycle" % colours
         return f

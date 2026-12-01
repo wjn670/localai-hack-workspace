@@ -1,6 +1,8 @@
 """Draws the decision on the frame so the jury can read it by eye.
 
-Colours (shared with the viewer): CONFIRMED red, SUSPECT amber, lightbar cyan, idle grey.
+Only confident emergency vehicles are drawn (red box, cyan lightbar). Suspects and
+ordinary vehicles stay invisible unless switched on in config (overlay.draw_suspect,
+overlay.draw_idle_tracks), so the screen never fills with noise.
 """
 from __future__ import annotations
 
@@ -58,9 +60,9 @@ class Overlay:
 
         for v in res.candidates:
             if v.state == NONE:
-                if self.cfg.get("draw_idle_tracks", True):
+                if self.cfg.get("draw_idle_tracks", False):
                     _box(frame, v.box, GREY, thin)
-            elif v.state == SUSPECT:
+            elif v.state == SUSPECT and self.cfg.get("draw_suspect", False):
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
             detail = "EMERGENCY %d%%" % round(v.confidence * 100)
@@ -86,7 +88,7 @@ class Overlay:
         _text(frame, device_text, (width - dw - int(40 * k), int(14 * k) + used + 2), 0.5 * k, GREY, DARK, thin)
 
         if self.cfg.get("sparkline", True):
-            focus = res.vehicles or [v for v in res.candidates if v.state == SUSPECT]
+            focus = res.vehicles
             if focus:
                 self._sparkline(frame, focus[0], k)
         return frame

@@ -13,7 +13,7 @@ from .config import load_config
 from .flash import FlashAnalyzer
 from .fusion import TrackFusion
 from .motion import MotionEstimator
-from .tracker import IouTracker
+from .tracker import IouTracker, overlap_of_smaller
 from .types import ACTIVE_STATES, NONE, Detection, FrameResult, VehicleResult
 
 
@@ -41,6 +41,35 @@ class Pipeline:
         self._last_det_frame = -10 ** 9
         self._last_t: Optional[float] = None
         self._alert = False
+
+    def _resolve_shared_lamps(self, result: FrameResult) -> None:
+        """The same flashing lamps can fall inside two overlapping vehicles (an ambulance passing
+        in front of a car). They belong to the vehicle where they sit at the top, like a lightbar;
+        the other vehicle loses that evidence and goes back to NONE."""
+        lit = [v for v in result.vehicles + result.candidates if v.state != NONE and v.lightbar_box]
+        if len(lit) < 2:
+            return
+        def fit(v: VehicleResult) -> float:
+            b, lb = v.box, v.lightbar_box
+            rel = ((lb[1] + lb[3]) / 2.0 - b[1]) / max(b[3] - b[1], 1.0)
+            return abs(rel - self.cfg["fusion"]["lightbar_rel_y"])
+        losers = set()
+        for i, a in enumerate(lit):
+            for b in lit[i + 1:]:
+                if overlap_of_smaller(a.lightbar_box, b.lightbar_box) < 0.5:
+                    continue
+                losers.add(id(b) if fit(a) <= fit(b) else id(a))
+        if not losers:
+            return
+        for v in list(result.vehicles):
+            if id(v) in losers:
+                result.vehicles.remove(v)
+                result.candidates.append(v)
+        for v in result.candidates:
+            if id(v) in losers:
+                v.state, v.confidence, v.lightbar_box = NONE, 0.0, None
+                v.reason = "flashing lamps belong to an overlapping vehicle"
+                self._states[v.track_id].fusion.reset()
 
     def flash_details(self) -> Dict[int, object]:
         """Last flash analysis per track ID (region, pulsing cells, signals). For debugging tools."""
@@ -96,8 +125,12 @@ class Pipeline:
                 vehicle.motion = st.motion.update(tr.box, t)
                 if state != NONE:
                     vehicle.lightbar_box = flash.lightbar_box
-            (result.vehicles if vehicle.state in ACTIVE_STATES else result.candidates).append(vehicle)
+            # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
+            # building up in the background, invisible, until it is strong enough.
+            reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= cfg["fusion"]["min_report_certainty"]
+            (result.vehicles if reported else result.candidates).append(vehicle)
 
+        self._resolve_shared_lamps(result)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)
         return result

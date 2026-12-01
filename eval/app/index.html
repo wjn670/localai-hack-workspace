@@ -21,6 +21,8 @@ tr.tot td{font-weight:700;background:#1d2330}.bad{color:var(--bad)}.ok{color:var
 <h1>Emergency vehicle scorer <span class="badge">Running on this laptop · 0 bytes sent</span></h1>
 <div class="sub">F1, FPR and time-to-alert per clip. Pitch numbers come from the <b>test</b> split only.</div>
 <div class="card"><div class="row">
+<button id="auto">Auto: labels from repo + outputs from cloud</button>
+<span class="st">or manually:</span>
 <label class="btn">1. Outputs folder<input id="fo" type="file" webkitdirectory multiple></label>
 <label class="btn">2. Labels (labels.csv and/or labels/*.json)<input id="fl" type="file" multiple accept=".csv,.json"></label>
 <button id="run" disabled>Score</button>
@@ -80,16 +82,33 @@ function render(){const R=results;if(!R.clips.length){$('out').innerHTML='<div c
  const tot=a=>`<tr class="tot"><td>TOTAL (${a.split})</td><td>${a.split}</td><td>${a.clips} clips (${a.trap_false_alarms}/${a.trap_clips} trap FA)</td><td>${a.frames}</td><td>${fmt(a.precision,1)}</td><td>${fmt(a.recall,1)}</td><td>${fmt(a.f1,1)}</td><td>${fmt(a.fpr,1)}</td><td>${fmt(a.ttal_s)}</td><td>${a.mean_fps==null?'—':a.mean_fps.toFixed(1)}</td></tr>`;
  $('out').innerHTML=`<table><tr><th>Clip</th><th>Split</th><th>Kind</th><th>Frames</th><th>Prec</th><th>Rec</th><th>F1</th><th>FPR</th><th>TTAL</th><th>FPS</th></tr>
  ${R.clips.map(row).join('')}${['tune','test','all'].map(k=>R.splits[k]).filter(a=>a.clips).map(tot).join('')}</table>`}
+async function scoreAll(rows,js,names,getText,srcNote){
+ labels=loadLabels(rows,js);const have=new Set(names);const clips=[],miss=[];
+ for(const gt of Object.values(labels).sort((a,b)=>a.clip<b.clip?-1:1)){
+  if(!have.has(gt.clip+'.jsonl')){miss.push(gt.clip);continue}
+  $('st').textContent='Scoring '+gt.clip+'…';
+  const dn=gt.clip+'.debug.jsonl';
+  const c=scoreClip(gt,lines(await getText(gt.clip+'.jsonl')),have.has(dn)?lines(await getText(dn)):null,30);if(c)clips.push(c)}
+ results={clips,splits:{tune:agg('tune',clips.filter(c=>c.split=='tune')),test:agg('test',clips.filter(c=>c.split=='test')),all:agg('all',clips)}};
+ render();$('exp').disabled=!clips.length;$('st').className='st';
+ $('st').textContent=`Scored ${clips.length} clips (${Object.keys(labels).length} labeled, ${miss.length} without output yet). ${srcNote||''}`}
 async function run(){try{const csvF=files.labelFiles.filter(f=>f.name.endsWith('.csv'));let rows=[];
  for(const f of csvF)rows=rows.concat(parseCsv(await f.text()));
  const js=[];for(const f of files.labelFiles.filter(f=>f.name.endsWith('.json'))){try{js.push(JSON.parse(await f.text()))}catch(e){}}
- labels=loadLabels(rows,js);const by={};for(const f of files.out)by[f.name]=f;
- const clips=[];for(const gt of Object.values(labels).sort((a,b)=>a.clip<b.clip?-1:1)){
-  const sf=by[gt.clip+'.jsonl'];if(!sf)continue;const df=by[gt.clip+'.debug.jsonl'];
-  const c=scoreClip(gt,lines(await sf.text()),df?lines(await df.text()):null,30);if(c)clips.push(c)}
- results={clips,splits:{tune:agg('tune',clips.filter(c=>c.split=='tune')),test:agg('test',clips.filter(c=>c.split=='test')),all:agg('all',clips)}};
- render();$('exp').disabled=!clips.length;$('st').className='st';$('st').textContent=`Scored ${clips.length} clips (${Object.keys(labels).length} labeled).`}
+ const by={};for(const f of files.out)by[f.name]=f;
+ await scoreAll(rows,js,Object.keys(by),n=>by[n].text())}
  catch(e){$('st').className='st err';$('st').textContent='Error: '+e.message}}
+async function auto(){try{$('st').className='st';$('st').textContent='Fetching labels from git…';
+ const lr=await fetch('/api/labels');if(!lr.ok)throw new Error((await lr.json()).error);
+ const src=lr.headers.get('X-Source');const o=await lr.json();
+ const js=o.clips?Object.values(o.clips):[o];
+ $('st').textContent='Listing outputs in the cloud…';
+ const orr=await fetch('/api/outputs');if(!orr.ok)throw new Error((await orr.json()).error);
+ const names=await orr.json();
+ await scoreAll([],js,names,async n=>{const r=await fetch('/api/out/'+encodeURIComponent(n));if(!r.ok)throw new Error(n+': '+r.status);return r.text()},'Labels from '+src+'.')}
+ catch(e){$('st').className='st err';$('st').textContent='Error: '+e.message}}
+$('auto').onclick=auto;
+if(location.protocol=='file:'){$('auto').disabled=true;$('auto').title='Start: python3 eval/app/serve.py'}
 function upd(){$('run').disabled=!(files.out&&files.out.length&&files.labelFiles&&files.labelFiles.length)}
 $('fo').onchange=e=>{files.out=[...e.target.files].filter(f=>f.name.endsWith('.jsonl'));$('st').textContent=files.out.length+' output files';upd()};
 $('fl').onchange=e=>{files.labelFiles=[...e.target.files];upd()};

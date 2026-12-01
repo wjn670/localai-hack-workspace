@@ -114,8 +114,26 @@ def locked() -> set:
     return {row[0] for row in rows if len(row) > 1 and row[1].strip() == "test"}
 
 
+# Round 3 (29 new clips from the share, sources in team/B_round3_clips.md): fixed owners so C and D
+# get almost the same number (the name-based split below would give 17 / 12).
+ASSIGN = dict.fromkeys([
+    "de_ddg_0000", "de_ddg_0052", "de_ddg_0153", "de_ddg_0213",
+    "de_ddg_0272", "de_ddg_0332", "de_ddg_0391", "de_ddg_0451",
+    "de_ddg_0510", "de_ddg_0570", "de_rettungsgasse762_0016", "de_rettungsgasse762_0077",
+    "de_rettungsgasse762_0139", "de_rettungsgasse762_0201", "de_rettungsgasse762_0263",
+], "C")
+ASSIGN.update(dict.fromkeys([
+    "de_ddg_0026", "de_ddg_0124", "de_ddg_0183", "de_ddg_0243",
+    "de_ddg_0302", "de_ddg_0362", "de_ddg_0421", "de_ddg_0481",
+    "de_ddg_0540", "de_ddg_0600", "de_rettungsgasse762_0046", "de_rettungsgasse762_0108",
+    "de_rettungsgasse762_0170", "de_rettungsgasse762_0232",
+], "D"))
+
+
 def owner(clip: str, clips: set) -> str:
-    """C or D: from SHARES, else every other new clip in name order, so both get half."""
+    """C or D: from SHARES or ASSIGN, else every other new clip in name order, so both get half."""
+    if clip in ASSIGN:
+        return ASSIGN[clip]
     for who, names in SHARES.items():
         if clip in names:
             return who

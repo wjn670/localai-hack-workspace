@@ -2,17 +2,19 @@
 
 Tell the detector what it got right and wrong. Needs Python and git; Windows, macOS or Linux.
 
-## Once
-In your repo folder:
+## First time: one line in the terminal, inside your repo folder
+Windows (PowerShell):
 
-    git fetch origin
-    git worktree add ../evd-label backend
+    git fetch origin; git worktree add ../evd-label backend; ..\evd-label\label.cmd
 
-This makes a second folder `evd-label` next to your repo, so your own work stays untouched.
+macOS or Linux:
 
-## Every time
+    git fetch origin && git worktree add ../evd-label backend && bash ../evd-label/label.command
+
+It makes a second folder `evd-label` next to your repo (your own work stays untouched) and starts.
+
+## Later
 Open the `evd-label` folder and double-click **`label.cmd`** (Windows) or **`label.command`** (macOS).
-Without double-click: `python backend/label.py` (macOS: `python3`).
 
 The first run asks in the black window: are you C or D, and the link to the shared clips folder.
 Then the browser opens once and your clips follow one after another:

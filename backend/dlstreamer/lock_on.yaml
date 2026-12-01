@@ -1,0 +1,5 @@
+# Today's config with the vehicle lock switched on (team/LOCK_PLAN.md), for the Intel check:
+#   bash backend/dlstreamer/check.sh backend/dlstreamer/lock_on.yaml
+# The lock's own values come from config/default.yaml (A tunes them there).
+lock:
+  enabled: true

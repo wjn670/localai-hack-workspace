@@ -5,3 +5,5 @@ flash:
 fusion:
   evidence_counter: false
   max_box_width: 9
+lock:
+  enabled: false

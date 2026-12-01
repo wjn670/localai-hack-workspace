@@ -10,7 +10,7 @@ DEVICE="${EVD_DEVICE:-GPU}"
 CLIP="$(basename "${IN%.*}")"
 
 echo "== OpenCV runner =="
-python3 backend/run_dev.py "$IN" --out outputs/dev --device "$DEVICE" --no-video
+python3 backend/run_dev.py "$IN" --out outputs/dev --device "$DEVICE"
 echo "== DL Streamer pipeline =="
 EVD_DEVICE="$DEVICE" bash backend/dlstreamer/pipeline.sh "$IN" outputs/gst
 echo "== compare =="

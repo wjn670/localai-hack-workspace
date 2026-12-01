@@ -2,7 +2,7 @@
 # Try clips one after another on the Intel laptop.
 # Pick a clip from the team's shared folder (downloaded once into data/clips/) or from disk,
 # run both runners (OpenCV and DL Streamer), see the alert times next to D's expected result
-# (data/clips.md), and watch the annotated video.
+# (data/clips.md), and watch both annotated videos (A = OpenCV, B = DL Streamer).
 #
 #   bash backend/dlstreamer/try.sh              # pick clips in a window, one after another
 #   bash backend/dlstreamer/try.sh <video.mp4>  # one video, no window
@@ -90,12 +90,17 @@ fetch() {
   echo "data/clips/$name.mp4"
 }
 
+# Each video in its own window, so A and B can be watched side by side.
 play() {
-  if command -v vlc >/dev/null 2>&1; then
-    vlc --play-and-exit "$1" >/dev/null 2>&1 &
-  else
-    firefox "$1" >/dev/null 2>&1 &
-  fi
+  local video
+  for video in "$@"; do
+    [ -f "$video" ] || continue
+    if command -v vlc >/dev/null 2>&1; then
+      vlc --no-one-instance --play-and-exit --video-title="$video" "$video" >/dev/null 2>&1 &
+    else
+      firefox --new-window "$video" >/dev/null 2>&1 &
+    fi
+  done
 }
 
 # Runs both runners on one clip; echoes a short summary for the window.
@@ -107,8 +112,9 @@ run_one() {
   echo "=== $name ===   expected: ${want:-not in data/clips.md}"
   # compare.sh exits with 1 when the runners differ: still show the video.
   bash backend/dlstreamer/docker.sh bash backend/dlstreamer/compare.sh "$clip" 2>&1 | tee "$report"
-  echo "report: $report   video: outputs/gst/$name.mp4"
-  [ -f "outputs/gst/$name.mp4" ] && play "outputs/gst/$name.mp4"
+  echo "report: $report"
+  echo "videos: outputs/dev/$name.mp4 (A, OpenCV)   outputs/gst/$name.mp4 (B, DL Streamer)"
+  play "outputs/dev/$name.mp4" "outputs/gst/$name.mp4"
   SUMMARY="$name
 Expected:  ${want:-not in data/clips.md}
 $(grep -E '^(alerts [AB]|SAME|DIFFERENT)' "$report")"

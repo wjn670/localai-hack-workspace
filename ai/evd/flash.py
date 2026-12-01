@@ -107,6 +107,10 @@ class _Cells:
     started: np.ndarray  # bool: bright, deep and at least one clear rise (early warning)
 
 
+def _cell_arrays(c: _Cells) -> tuple:
+    return (c.peak, c.depth, c.transitions, c.hz, c.flashing, c.started)
+
+
 class FlashAnalyzer:
     """One instance per tracked vehicle."""
 
@@ -174,6 +178,29 @@ class FlashAnalyzer:
         trough = srt[1] if n >= 6 else srt[0]
         swing = peak - trough
         depth = np.where(peak > 1e-6, swing / np.maximum(peak, 1e-6), 0.0)
+        bright = peak >= c["peak_min"]
+        deep = depth >= c["depth_min"]
+        # Only bright cells that really go dark can flash or start: the on/off count below (a loop
+        # over the whole window) runs on those alone, which is most of the analysis time saved.
+        grid = x.shape[1:]
+        transitions = np.zeros(grid, np.int32)
+        rises = np.zeros(grid, np.int32)
+        hz = np.zeros(grid)
+        recent = np.zeros(grid, bool)
+        span = np.zeros(grid)
+        live = bright & deep
+        if live.any():
+            t_, r_, hz_, recent_, span_ = self._on_off(ts, x[:, live], trough[live], swing[live])
+            transitions[live], rises[live], hz[live], recent[live], span[live] = t_, r_, hz_, recent_, span_
+        flashing = bright & deep & recent & (transitions >= c["min_transitions"]) & \
+            (span >= c["min_cycle_span_s"]) & (hz >= c["min_hz"]) & (hz <= c["max_hz"])
+        started = bright & deep & recent & (rises >= 1)
+        return _Cells(peak, depth, transitions, hz, flashing, started)
+
+    def _on_off(self, ts: np.ndarray, x: np.ndarray, trough: np.ndarray, swing: np.ndarray):
+        """On/off switches of each cell over the window. x: (samples, cells)."""
+        c = self.c
+        n = x.shape[0]
         hi_thr = trough + c["on_level"] * swing
         lo_thr = trough + c["off_level"] * swing
         state = np.where(x >= hi_thr[None], 1, np.where(x <= lo_thr[None], -1, 0)).astype(np.int8)
@@ -206,13 +233,8 @@ class FlashAnalyzer:
         any_change = transitions > 0
         span = np.where(any_change, last - first, 0.0)
         hz = np.where(transitions >= 2, (transitions - 1) / np.maximum(2.0 * span, 1e-6), 0.0)
-        bright = peak >= c["peak_min"]
-        deep = depth >= c["depth_min"]
         recent = (ts[-1] - last) <= c["max_gap_s"]
-        flashing = bright & deep & recent & (transitions >= c["min_transitions"]) & \
-            (span >= c["min_cycle_span_s"]) & (hz >= c["min_hz"]) & (hz <= c["max_hz"])
-        started = bright & deep & recent & (rises >= 1)
-        return _Cells(peak, depth, transitions, hz, flashing, started)
+        return transitions, rises, hz, recent, span
 
     # -------------------------------------------------------------- features
     def _features(self, series, emergency, red_x, blue_x, group, roi, box) -> Dict[str, object]:
@@ -347,8 +369,12 @@ class FlashAnalyzer:
         series = np.stack(self._maps)  # (n, 3, h, w)
         red_x, blue_x, amber_x = series[:, RED], series[:, BLUE], series[:, AMBER]
         emergency = red_x + blue_x
-        cells = self._cells(ts, emergency)
-        amber_cells = self._cells(ts, amber_x)
+        # Both colour groups side by side in one pass: every cell is analysed on its own, so this
+        # gives the same result as two passes at half the per-frame loop cost.
+        both = self._cells(ts, np.concatenate([emergency, amber_x], axis=2))
+        w = emergency.shape[2]
+        cells = _Cells(*(a[:, :w] for a in _cell_arrays(both)))
+        amber_cells = _Cells(*(a[:, w:] for a in _cell_arrays(both)))
 
         # A real lamp gets darker when it goes off: its colour and brightness move together.
         bright = series[:, BRIGHT]

@@ -25,3 +25,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 16:20  B  run.sh runs DL Streamer by default (the jury path) and falls back to the OpenCV runner if it fails, so there is always an output. try.sh tests DL Streamer only by default (A/B parity already shown) and checks runs against D's labels.
 16:40  B  DL Streamer test results (<clip>.jsonl + .debug.jsonl) are committed to results/dlstreamer/ by try.sh, so C scores them: python3 eval/score.py --outputs results/dlstreamer. Not published to the jury repo.
 17:00  B  DL Streamer uploads go to the share's /outputs/dlstreamer/ (A's Mac runs use /outputs/ with the same clip names and would overwrite them). Git: results/dlstreamer/ (B) next to results/latest/ (A).
+17:45  B  try.sh opens a review page after each clip (backend/dlstreamer/review.py): mark each alert real/false + why, and missed vehicles. Marks with per-frame boxes go to results/feedback/<clip>__<logic>.json: per-vehicle training data for A.

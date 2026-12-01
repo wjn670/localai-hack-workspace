@@ -202,7 +202,7 @@ review_clip() {
   python3 backend/dlstreamer/review.py "$video" "outputs/gst/$name.debug.jsonl" "$out" --logic "$logic" || return 0
   python3 -c 'import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
-print("    MARKS: " + (", ".join("#%s %s" % (m["track_id"], m["verdict"]) for m in d["marks"]) or "none"))
+print("    MARKS: " + (", ".join("%s %s" % ("#%s" % m["track_id"] if m["track_id"] else "drawn box", m["verdict"]) for m in d["marks"]) or "none"))
 if d["note"]:
     print("    NOTE: " + " ".join(d["note"].split()))
 print()' "$out" >> outputs/feedback.md
@@ -323,9 +323,8 @@ while true; do
     quit=0
     while true; do
       # zenity reads the text as markup: escape &, < and >.
-      buttons=(--extra-button="Mark errors" --extra-button="Pick another")
       answer="$(zenity --question --width=750 --title="Result" --cancel-label="Quit" \
-        --ok-label="Next clip${following:+: $following}" "${buttons[@]}" \
+        --ok-label="Next clip${following:+: $following}" --extra-button="Mark errors" --extra-button="Pick another" \
         --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")" 2>/dev/null)"
       rc=$?
       case "$answer" in

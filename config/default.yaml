@@ -70,9 +70,9 @@ flash:
   drift_min_span_s: 0.8   # ...measured over at least this long (several flash cycles, so left/right alternation averages out)
   # Crop stabilisation: move the region back by the box's wobble against the vehicle's own body
   # (ai/evd/stabilize.py), so a steady light can't slide in and out of a cell and look like a flash.
-  stabilize: false
+  stabilize: true         # measured: with decay 0 no real vehicle lost (21 tune clips)
   stabilize_min_conf: 0.1  # shifts matched with less confidence count as no shift
-  stabilize_decay: 0.9     # the summed shift fades by this per frame, so matching errors don't pile up
+  stabilize_decay: 0.0     # the summed shift fades by this per frame, so matching errors don't pile up
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
 
@@ -94,7 +94,7 @@ fusion:
                           # dashcam's own bonnet (review marks: no real vehicle lost; 9 = off)
   # Evidence counter: report a vehicle only after its lamps flashed for a while (real beacons
   # keep flashing for seconds, most false alarms are short bursts). Seconds of evidence:
-  evidence_counter: false
+  evidence_counter: true
   evidence_on_s: 0.5      # reported from this much evidence (0.8: caught -6 points, over the 5-point limit)...
   evidence_off_s: 0.1     # ...until it drains below this
   evidence_drain: 0.5     # evidence lost per second without flashing (slow: survives short dropouts)

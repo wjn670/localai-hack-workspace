@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.083Z",
+  "clip": "us_firetruck_lights_no_siren",
+  "video_file": "us_firetruck_lights_no_siren.mp4",
+  "split": "tune",
+  "fps": 30,
+  "frame_count": 1248,
+  "duration_s": 41.6,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 8.1,
+      "end_s": 34.6333,
+      "start_frame": 243,
+      "end_frame": 1039,
+      "notes": ""
+    }
+  ]
+}

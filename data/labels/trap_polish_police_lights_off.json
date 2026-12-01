@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.080Z",
+  "clip": "trap_polish_police_lights_off",
+  "video_file": "trap_polish_police_lights_off.mp4",
+  "split": "test",
+  "fps": 23.9998,
+  "frame_count": 687,
+  "duration_s": 28.625,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "lights-off"
+}

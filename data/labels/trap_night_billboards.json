@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.079Z",
+  "clip": "trap_night_billboards",
+  "video_file": "trap_night_billboards.mp4",
+  "split": "tune",
+  "fps": 30,
+  "frame_count": 1192,
+  "duration_s": 39.7333,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "trap-billboard"
+}

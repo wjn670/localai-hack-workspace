@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.074Z",
+  "clip": "snow_ambulance_yielding",
+  "video_file": "snow_ambulance_yielding.mp4",
+  "split": "tune",
+  "fps": 59.9401,
+  "frame_count": 1865,
+  "duration_s": 31.1144,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 9.059,
+      "end_s": 19.9366,
+      "start_frame": 543,
+      "end_frame": 1195,
+      "notes": ""
+    }
+  ]
+}

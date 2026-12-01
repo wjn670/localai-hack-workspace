@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.069Z",
+  "clip": "fisheye_ny_ems",
+  "video_file": "fisheye_ny_ems.mp4",
+  "split": "tune",
+  "fps": 30.0003,
+  "frame_count": 483,
+  "duration_s": 16.1,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 9.2333,
+      "end_s": 16.0667,
+      "start_frame": 277,
+      "end_frame": 482,
+      "notes": ""
+    }
+  ]
+}

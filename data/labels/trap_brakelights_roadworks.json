@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.077Z",
+  "clip": "trap_brakelights_roadworks",
+  "video_file": "trap_brakelights_roadworks.mp4",
+  "split": "tune",
+  "fps": 25,
+  "frame_count": 2197,
+  "duration_s": 87.88,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "trap-brake"
+}

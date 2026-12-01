@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.075Z",
+  "clip": "still_dallas_police_roadside",
+  "video_file": "still_dallas_police_roadside.mp4",
+  "split": "tune",
+  "fps": 30.0003,
+  "frame_count": 5327,
+  "duration_s": 177.5667,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 73.0333,
+      "end_s": 82.9333,
+      "start_frame": 2191,
+      "end_frame": 2488,
+      "notes": ""
+    },
+    {
+      "kind": "active",
+      "start_s": 83.9667,
+      "end_s": 92.9,
+      "start_frame": 2519,
+      "end_frame": 2787,
+      "notes": ""
+    }
+  ]
+}

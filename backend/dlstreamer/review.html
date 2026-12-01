@@ -40,7 +40,7 @@
   <b>Alerts to check: <span id="left">0</span> left</b>
   <div id="list"></div>
   <textarea id="note" placeholder="Anything else that was wrong? (optional)"></textarea>
-  <button id="save">Save and close (Enter)</button>
+  <button id="save">Save (Enter)</button>
   <button id="skip">Skip this clip (nothing saved)</button>
 </aside>
 <script>
@@ -67,7 +67,7 @@ fetch("/data").then(r => r.json()).then(d => {
     const key = m.track_id != null ? String(m.track_id) : "drawn" + nextDrawn++;
     marks.set(key, m);
   }
-  $("title").textContent = d.clip;
+  $("title").textContent = d.title;
   $("note").value = d.note;
   VERDICTS.forEach(([value, label]) => {
     const b = document.createElement("button");
@@ -152,7 +152,7 @@ function mark(verdict) {
   if (!verdict || !listed) return;
   const next = order.slice(at + 1).concat(order.slice(0, at)).find(k => !marks.has(k));
   if (next) show(next);
-  else { loop = null; video.pause(); $("save").textContent = "All checked: save and close (Enter)"; $("save").focus(); }
+  else { loop = null; video.pause(); $("save").textContent = "All checked: save (Enter)"; $("save").focus(); }
 }
 
 function draw() {
@@ -221,16 +221,24 @@ $("seek").oninput = () => { loop = null; video.currentTime = $("seek").value / 1
 $("note").oninput = () => { dirty = true; };
 video.onerror = () => { $("title").textContent = "This browser cannot play this video (needs H.264 MP4)."; };
 
-$("save").onclick = () => fetch("/save", {
-  method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ note: $("note").value.trim(), marks: [...marks.values()] }),
-}).then(r => {
-  if (!r.ok) throw new Error(r.status);
-  dirty = false;
-  document.body.innerHTML = "<main><b>Saved. You can close this tab.</b></main>";
-}).catch(e => alert("Not saved: " + e.message));
-$("skip").onclick = () => fetch("/skip", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-  .then(() => { dirty = false; document.body.innerHTML = "<main><b>Skipped. You can close this tab.</b></main>"; });
+// Save or skip. With more clips waiting the page reloads with the next one.
+let sending = false;
+function send(path, body, done) {
+  if (sending) return;
+  sending = true;
+  video.pause();
+  $("title").textContent = "Working... the next clip may need a moment to download.";
+  fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(answer => {
+      dirty = false;
+      if (answer.next) location.reload();
+      else document.body.innerHTML = "<main><b>" + done + " Nothing left here: you can close this tab.</b></main>";
+    })
+    .catch(e => { sending = false; $("title").textContent = data.title; alert("Not sent: " + e.message + " (look at the terminal)"); });
+}
+$("save").onclick = () => send("/save", { note: $("note").value.trim(), marks: [...marks.values()] }, "Saved.");
+$("skip").onclick = () => send("/skip", {}, "Skipped.");
 window.onbeforeunload = () => dirty ? true : undefined;
 
 document.onkeydown = e => {

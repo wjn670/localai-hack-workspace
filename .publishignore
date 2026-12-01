@@ -21,6 +21,8 @@ CLAUDE.md
 /scripts/team-sync.sh
 /scripts/publish-clean.sh
 /backend/label.py
+/label.cmd
+/label.command
 
 # Rough work: anything in these folders stays private
 scratch/

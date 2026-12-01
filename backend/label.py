@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Mark alerts as right or wrong on your share of the clips (team members C and D). Any laptop.
 
-    python backend/label.py C          # or D (macOS: python3)
-    python backend/label.py C --list   # what is yours, what is done
+    double-click label.cmd (Windows) or label.command (macOS), or:
+    python backend/label.py            # asks once whether you are C or D (macOS: python3)
+    python backend/label.py --list     # what is yours, what is done
 
 No detection runs here: the alerts come from A's saved results in git. For every clip the video is
-downloaded from the team share (once), the review page opens (backend/dlstreamer/review.py), and
-"Save" pushes your marks to results/feedback/. C and D have different clips, and a clip that
+downloaded from the team share (once). One browser page (backend/dlstreamer/review.py) goes
+through all of them: "Save" pushes your marks to results/feedback/ and shows the next clip. C and D have different clips, and a clip that
 already has marks from anyone is skipped. Stop any time with Ctrl+C, run again to continue.
 Needs only Python and git, on the `backend` branch.
 """
@@ -18,6 +19,7 @@ import gzip
 import shutil
 import subprocess
 import sys
+import threading
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -101,39 +103,93 @@ def push(out: Path, clip: str, who: str):
         print("NOT sent (saved in %s). Tell B; `git push` sends it later." % out)
 
 
+def who_am_i(asked: str) -> str:
+    """C or D: from the command line, else asked once and remembered in .env."""
+    env = ROOT / ".env"
+    text = env.read_text(encoding="utf-8") if env.exists() else ""
+    saved = [line.split("=", 1)[1].strip() for line in text.splitlines() if line.startswith("EVD_LABEL_WHO=")]
+    who = (asked or (saved[-1] if saved else "")).upper()
+    while who not in SHARES:
+        who = input("Who are you, C or D? ").strip().upper()
+    if not saved or saved[-1] != who:
+        env.write_text(text + ("" if text.endswith("\n") or not text else "\n") + "EVD_LABEL_WHO=%s\n" % who,
+                       encoding="utf-8")
+    return who
+
+
+class Queue:
+    """Your clips still to do, one after another; the following video downloads in the background."""
+
+    def __init__(self, who: str, clips: list):
+        self.who, self.todo, self.total = who, list(clips), len(clips)
+        self.current = None  # (clip, out)
+        self.loading = None
+
+    def next(self):
+        if not self.todo:
+            return None
+        clip = self.todo.pop(0)
+        if self.loading:
+            self.loading.join()
+        out = ROOT / "results" / "feedback" / ("%s__%s.json" % (clip, LOGIC))
+        number = self.total - len(self.todo)
+        print("\n=== %d of %d: %s ===" % (number, self.total, clip), flush=True)
+        job = (video(clip), alerts_file(clip), out, LOGIC, "%d / %d   %s" % (number, self.total, clip))
+        self.current = (clip, out)
+        if self.todo:
+            self.loading = threading.Thread(target=self.prefetch, args=(self.todo[0],), daemon=True)
+            self.loading.start()
+        return job
+
+    @staticmethod
+    def prefetch(clip: str):
+        try:
+            video(clip)
+        except Exception as error:  # it is tried again when its turn comes
+            print("background download of %s failed: %s" % (clip, error))
+
+    def after(self, saved: bool):
+        if saved:
+            push(self.current[1], self.current[0], self.who)
+        return self.next()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("who", choices=sorted(SHARES), type=str.upper)
+    ap.add_argument("who", nargs="?", default="", help="C or D (asked once if left out)")
     ap.add_argument("--list", action="store_true", help="show your clips and which are done")
     args = ap.parse_args()
+    if args.who and args.who.upper() not in SHARES:
+        ap.error("who must be C or D")
 
     branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
     if branch != "backend" and not args.list:
         sys.exit("Run this on the `backend` branch (you are on `%s`): see team/C_D_labeling.md" % branch)
+    who = who_am_i(args.who)
     git("fetch", "origin")
     if git("pull", "--rebase", "--autostash").returncode:
         print("git pull failed: someone else's newest marks may be missing")
 
-    mine = SHARES[args.who]
-    todo = [c for c in mine if not done(c)]
+    mine = SHARES[who]
     if args.list:
         for clip in mine:
             print("%-5s %s" % ("done" if done(clip) else "todo", clip))
         return 0
-    for number, clip in enumerate(todo, 1):
-        print("\n=== %d of %d: %s ===" % (number, len(todo), clip), flush=True)
-        out = ROOT / "results" / "feedback" / ("%s__%s.json" % (clip, LOGIC))
-        server = Review(video(clip), alerts_file(clip), out, LOGIC)
-        url = "http://127.0.0.1:%d/" % server.server_address[1]
-        print("opening %s   (Save or Skip in the page; Ctrl+C here to stop)" % url, flush=True)
-        webbrowser.open(url)
-        try:
-            server.serve_forever()
-        finally:
-            server.server_close()
-        if server.saved:
-            push(out, clip, args.who)
-    print("\nNo clips left for %s." % args.who)
+    share_link()  # ask in the terminal now, not in the middle of a download
+    queue = Queue(who, [c for c in mine if not done(c)])
+    first = queue.next()
+    if not first:
+        print("No clips left for %s." % who)
+        return 0
+    server = Review(*first, after=queue.after)
+    url = "http://127.0.0.1:%d/" % server.server_address[1]
+    print("opening %s   (leave this window open; Ctrl+C here stops)" % url, flush=True)
+    webbrowser.open(url)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+    print("\nDone for now.")
     return 0
 
 

@@ -11,10 +11,11 @@ In your repo folder:
 This makes a second folder `evd-label` next to your repo, so your own work stays untouched.
 
 ## Every time
-    cd ../evd-label
-    python backend/label.py C       # D types: python backend/label.py D     (macOS: python3)
+Open the `evd-label` folder and double-click **`label.cmd`** (Windows) or **`label.command`** (macOS).
+Without double-click: `python backend/label.py` (macOS: `python3`).
 
-The first run asks for the link to the shared clips folder. The browser opens with a video:
+The first run asks in the black window: are you C or D, and the link to the shared clips folder.
+Then the browser opens once and your clips follow one after another:
 
 | Key | Meaning |
 |---|---|
@@ -27,10 +28,10 @@ The first run asks for the link to the shared clips folder. The browser opens wi
 | 7 | false: something else (write it in the note) |
 | ↓ ↑ | next / previous without marking |
 | s | slow motion |
-| Enter | save: the marks are sent and the next clip opens |
+| Enter | save: the marks are sent and the next clip appears |
 
 - The yellow box plays in a loop. The cyan box is what the program took for a lamp: look there.
 - Not sure? Skip with ↓. A missing mark is better than a wrong one.
 - Missed emergency vehicle: click its grey box (or pause and drag a rectangle), then 1.
-- Ctrl+C in the terminal stops; the same command continues later.
-- C and D get different clips. `python backend/label.py C --list` shows what is left.
+- Leave the black window open while you work. Closing it stops; start again to continue.
+- C and D get different clips. `python backend/label.py --list` shows what is left.

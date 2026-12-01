@@ -33,6 +33,13 @@ fi
 LOG="$OUT_DIR/$CLIP.gst.log"
 START=$(date +%s.%N)
 STATUS=0
+# Show that it is working: the frames written so far, every few seconds.
+rm -f "$OUT_DIR/$CLIP.jsonl"
+echo "processing $CLIP ..."
+(while sleep 3; do
+  [ -f "$OUT_DIR/$CLIP.jsonl" ] && echo "  $(wc -l < "$OUT_DIR/$CLIP.jsonl") frames done"
+done) &
+PROGRESS=$!
 gst-launch-1.0 -e \
   filesrc location="$IN" ! decodebin3 ! videoconvert ! video/x-raw,format=BGR ! \
   gvadetect model="$MODEL" device="$DEVICE" threshold=0.25 ! queue ! \
@@ -41,6 +48,7 @@ gst-launch-1.0 -e \
   videoconvert ! $ENCODER ! h264parse ! mp4mux ! \
   filesink location="$OUT_DIR/$CLIP.mp4" >"$LOG" 2>&1 || STATUS=$?
 END=$(date +%s.%N)
+kill "$PROGRESS" 2>/dev/null || true
 FRAMES=$(wc -l < "$OUT_DIR/$CLIP.jsonl" 2>/dev/null || echo 0)
 
 grep -h "^gva_evd:" "$LOG" || true

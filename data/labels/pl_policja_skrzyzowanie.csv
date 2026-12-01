@@ -1,0 +1,5 @@
+clip,split,event_start_s,event_end_s,kind,notes
+pl_policja_skrzyzowanie,test,5.3667,7.1333,active,
+pl_policja_skrzyzowanie,test,7.5333,9.5667,active,
+pl_policja_skrzyzowanie,test,15.7667,26.3667,active,
+pl_policja_skrzyzowanie,test,39.6333,48.9333,active,

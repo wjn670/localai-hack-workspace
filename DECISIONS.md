@@ -20,3 +20,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 14:45  B  Intel apt repo for DL Streamer on Ubuntu 26 returns 403: use the Docker image intel/dlstreamer:2026.2.0-ubuntu24 (final release, not an rc).
 14:50  B  Clips for testing come from the team share into data/clips/ (same folder as A's run_clips.py); share link kept in .env, not in git. try.sh = pick clip, run both runners, compare with data/clips.md.
 15:40  B  Merged ai into backend before main so the Intel laptop tests A's newest logic; overlay switches (EVD_OVERLAY) for testing reuse A's suspect_min_certainty.
+16:04  D  Task 1.5 done: ground-truth labels for all 38 clips (26 tune, 12 locked test) in data/labels.csv, data/labels.json, and data/labels/<clip>.json + .csv with exact MP4 frame indices.

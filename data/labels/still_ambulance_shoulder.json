@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.074Z",
+  "clip": "still_ambulance_shoulder",
+  "video_file": "still_ambulance_shoulder.mp4",
+  "split": "tune",
+  "fps": 30,
+  "frame_count": 489,
+  "duration_s": 16.3,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 1.7,
+      "end_s": 10.3333,
+      "start_frame": 51,
+      "end_frame": 310,
+      "notes": ""
+    },
+    {
+      "kind": "active",
+      "start_s": 10.5,
+      "end_s": 14.8333,
+      "start_frame": 315,
+      "end_frame": 445,
+      "notes": ""
+    }
+  ]
+}

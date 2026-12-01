@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.069Z",
+  "clip": "lowq_russia_03",
+  "video_file": "lowq_russia_03.mp4",
+  "split": "test",
+  "fps": 25,
+  "frame_count": 1330,
+  "duration_s": 53.2,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 14.56,
+      "end_s": 33.88,
+      "start_frame": 364,
+      "end_frame": 847,
+      "notes": ""
+    }
+  ]
+}

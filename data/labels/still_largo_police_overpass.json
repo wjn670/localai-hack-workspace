@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.075Z",
+  "clip": "still_largo_police_overpass",
+  "video_file": "still_largo_police_overpass.mp4",
+  "split": "test",
+  "fps": 29.9697,
+  "frame_count": 209,
+  "duration_s": 6.9736,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0,
+      "end_s": 5.7057,
+      "start_frame": 0,
+      "end_frame": 171,
+      "notes": ""
+    }
+  ]
+}

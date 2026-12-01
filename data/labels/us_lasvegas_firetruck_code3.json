@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.084Z",
+  "clip": "us_lasvegas_firetruck_code3",
+  "video_file": "us_lasvegas_firetruck_code3.mp4",
+  "split": "test",
+  "fps": 29.97,
+  "frame_count": 453,
+  "duration_s": 15.1151,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.8342,
+      "end_s": 11.7784,
+      "start_frame": 25,
+      "end_frame": 353,
+      "notes": ""
+    }
+  ]
+}

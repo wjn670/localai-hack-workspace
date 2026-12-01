@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.079Z",
+  "clip": "trap_flashing_yellow_turn",
+  "video_file": "trap_flashing_yellow_turn.mp4",
+  "split": "tune",
+  "fps": 24,
+  "frame_count": 409,
+  "duration_s": 17.0417,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "trap-traffic-light"
+}

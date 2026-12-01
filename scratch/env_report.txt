@@ -1,0 +1,59 @@
+
+== system ==
+PRETTY_NAME="Ubuntu 26.04.1 LTS"
+7.0.0-30-generic
+Python 3.14.4
+intel adm cdrom sudo dip video plugdev users lpadmin lxd render
+/dev/accel:
+total 0
+crw-rw----+1 root render 261, 0 Dec  1 10:13 accel0
+
+/dev/dri:
+total 0
+drwxr-xr-x 2 root root         80 Dec  1 08:42 by-path
+crw-rw----+1 root video  226,   1 Dec  1 10:13 card1
+crw-rw----+1 root render 226, 128 Dec  1 10:13 renderD128
+
+== setup scripts ==
+
+== DL Streamer plugin files ==
+
+== OpenVINO libraries and Python packages ==
+
+== Python environments ==
+
+== apt packages ==
+gir1.2-ibus-1.0:amd64 1.5.34~rc2-1
+gstreamer1.0-tools 1.28.2-1
+ibus 1.5.34~rc2-1
+ibus-data 1.5.34~rc2-1
+ibus-gtk:amd64 1.5.34~rc2-1
+ibus-gtk3:amd64 1.5.34~rc2-1
+ibus-gtk4:amd64 1.5.34~rc2-1
+ibus-table-cangjie-big 1.8.14-1build1
+ibus-table-cangjie3 1.8.14-1build1
+ibus-table-cangjie5 1.8.14-1build1
+im-config 0.62
+inputattach 1:1.8.1-2build2
+intel-driver-compiler-npu 1.39.1.20261119-44517102376~ubuntu26.04
+intel-fw-npu 1.39.1.20261119-44517102376~ubuntu26.04
+intel-level-zero-npu 1.39.1.20261119-44517102376~ubuntu26.04
+intel-media-va-driver-non-free:amd64 26.3.2-1~26.04~ppa1
+intel-opencl-icd 26.31.39395.13-1~26.04~ppa1
+libchewing3:amd64 0.11.0-1
+libchewing3-data 0.11.0-1
+libei1:amd64 1.5.0-3
+libeis1:amd64 1.5.0-3
+libibus-1.0-5:amd64 1.5.34~rc2-1
+libinput-bin 1.31.1-1ubuntu1.1
+libinput10:amd64 1.31.1-1ubuntu1.1
+libpinyin-data:amd64 2.10.3-1
+libxi6:amd64 2:1.8.2-2
+linux-firmware-amd-misc 20260319.git217ca6e4-0ubuntu1.1
+python3-ibus-1.0 1.5.34~rc2-1
+
+== docker ==
+
+== shell config mentioning them ==
+
+== end ==

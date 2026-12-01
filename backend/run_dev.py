@@ -106,7 +106,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("The output video would overwrite the input. Choose another --out folder.", file=sys.stderr)
         return 2
     video = None if args.no_video else H264Writer(out_video, reader.width, reader.height, reader.fps)
-    overlay = Overlay(cfg)
+    overlay = Overlay(cfg, reader.fps)
 
     saved: List[Optional[list]] = []
     times: List[float] = []

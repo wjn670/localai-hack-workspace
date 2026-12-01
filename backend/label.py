@@ -190,6 +190,7 @@ class Queue:
     def __init__(self, who: str, clips: list):  # clips: [(clip, logic)]
         self.who, self.todo, self.total = who, list(clips), len(clips)
         self.current = None  # (clip, out)
+        self.skipped = []  # (clip, why): the video could not be downloaded
         self.loading = None
 
     def next(self):
@@ -205,6 +206,7 @@ class Queue:
             try:
                 path = video(clip)
             except RuntimeError as error:
+                self.skipped.append((clip, str(error)))
                 print("SKIPPED: %s\nIt comes back the next time you start, once the video is on the share." % error)
                 continue
             return self.start(clip, logic, out, path, number)
@@ -258,6 +260,12 @@ def main() -> int:
     queue = Queue(who, [item for item in mine if item not in done])
     first = queue.next()
     if not first:
+        if queue.skipped:
+            print()
+            print("NONE of your %d clips could be downloaded, so there is nothing to show. First error:\n%s\n"
+                  "Check the internet and the EVD_CLIPS_SHARE line in the .env file here." % (
+                      len(queue.skipped), queue.skipped[0][1]))
+            return 1
         print("No clips left for %s." % who)
         return 0
     server = Review(*first, after=queue.after)

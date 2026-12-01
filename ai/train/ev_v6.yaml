@@ -1,0 +1,12 @@
+# Roboflow "Emergency Vehicles Det" v6 (university-of-bahrain-jo5ea), CC BY 4.0.
+# https://universe.roboflow.com/university-of-bahrain-jo5ea/emergency-vehicles-det/dataset/6
+# Images live in datasets/ (not in git). Unzip the YOLOv8 export to datasets/ev_det_v6/.
+path: ../../datasets/ev_det_v6   # relative to this file
+train: train/images
+val: valid/images
+test: test/images
+names:
+  0: ambulance_off
+  1: ambulance_on
+  2: firetruck_off
+  3: firetruck_on

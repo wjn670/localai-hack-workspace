@@ -3,8 +3,8 @@
 Confident emergency vehicles get a red box and a cyan lightbar. At most one suspect (the
 strongest, from overlay.suspect_min_certainty up) gets an amber box, so the jury sees one
 vehicle go SUSPECT -> EMERGENCY. Ordinary vehicles stay invisible (overlay.draw_idle_tracks).
-For testing, the EVD_OVERLAY environment variable switches them without editing config
-(see env_switches).
+For testing, the EVD_OVERLAY environment variable switches these without editing config
+(see env_switches): e.g. EVD_OVERLAY="suspect=0" or "suspect_min=0.5,idle=1".
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def _box(frame, box, colour, thick: int) -> Tuple[int, int, int, int]:
 
 
 # Switches for testing, without editing config: EVD_OVERLAY="suspect=1,suspect_min=0.3,idle=0,lightbar=1"
-ENV_SWITCHES = {"suspect": "draw_suspect", "suspect_min": "suspect_min_certainty", "idle": "draw_idle_tracks",
+ENV_SWITCHES = {"suspect": "draw_suspect", "suspect_min": "suspect_min", "idle": "draw_idle_tracks",
                 "lightbar": "draw_lightbar"}
 
 
@@ -55,7 +55,7 @@ def env_switches(text: str) -> dict:
     for item in filter(None, (part.strip() for part in text.split(","))):
         name, _, value = item.partition("=")
         key = ENV_SWITCHES.get(name.strip())
-        if key == "suspect_min_certainty":
+        if key == "suspect_min":
             found[key] = float(value)
         elif key:
             found[key] = value.strip().lower() in ("1", "true", "yes", "on")
@@ -90,15 +90,16 @@ class Overlay:
         # At most a few suspects, the strongest, and only above a certainty: the demo shows one
         # vehicle going SUSPECT -> EMERGENCY instead of a screen full of amber boxes. A vehicle
         # whose lamps already flash but whose certainty is still under the report threshold
-        # counts as a suspect too.
+        # counts as a suspect too. EVD_OVERLAY's suspect_min overrides the config value.
         if self.cfg.get("draw_suspect", False):
-            floor = self.cfg.get("suspect_min_certainty", 0.3)
+            floor = self.cfg.get("suspect_min", self.cfg.get("suspect_min_certainty", 0.3))
             suspects = sorted((v for v in res.candidates if v.state != NONE and v.confidence >= floor),
                               key=lambda v: -v.confidence)[:int(self.cfg.get("max_suspects", 1))]
             for v in suspects:
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
-            detail = "EMERGENCY %d%%" % round(v.confidence * 100)
+            name = v.vehicle_type.upper().replace("FIRETRUCK", "FIRE TRUCK") if v.vehicle_type else "EMERGENCY"
+            detail = "%s %d%%" % (name, round(v.confidence * 100))
             if v.flash_hz > 0:
                 detail += " | %.1f Hz %s" % (v.flash_hz, "/".join(v.colors))
             if v.motion != "unknown":

@@ -1,11 +1,20 @@
 """The whole decision for one frame: detect -> track -> flash analysis -> fusion.
 
+Two detectors can run:
+  - the vehicle detector (COCO YOLO) finds every vehicle;
+  - the optional emergency-vehicle model (our fine-tuned YOLO) says which vehicle is an
+    ambulance or fire truck and whether its beacons look lit. A vehicle it recognises needs
+    `fusion.min_report_certainty` to be reported; any other vehicle needs the stricter
+    `fusion.min_report_certainty_untyped` (much stronger flashing), so ordinary cars with
+    flickering lights stay quiet while unmarked police cars with real strobes still count.
+
 No file access and no windows here, so the same code runs from
 backend/run_dev.py (OpenCV) and from DL Streamer's gvapython element.
 """
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from collections import deque
+from typing import Deque, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -13,7 +22,7 @@ from .config import load_config
 from .flash import FlashAnalyzer
 from .fusion import TrackFusion
 from .motion import MotionEstimator
-from .tracker import IouTracker, overlap_of_smaller
+from .tracker import IouTracker, iou, overlap_of_smaller
 from .types import ACTIVE_STATES, NONE, Detection, FrameResult, VehicleResult
 
 
@@ -24,17 +33,32 @@ class _TrackState:
         self.motion = MotionEstimator(cfg["motion"]["window_s"], cfg["motion"]["min_span_s"],
                                       cfg["motion"]["rate"])
         self.last = None  # last FlashFeatures, for inspection
+        self.types: Deque[Tuple[float, str, float, float]] = deque()  # (t, family, score, lights_on)
+
+
+def _family(label: str) -> str:
+    """'ambulance_on' -> 'ambulance'; 'police' -> 'police'."""
+    for suffix in ("_on", "_off"):
+        if label.endswith(suffix):
+            return label[: -len(suffix)]
+    return label
 
 
 class Pipeline:
-    def __init__(self, cfg: Optional[dict] = None, detector=None):
+    def __init__(self, cfg: Optional[dict] = None, detector=None, type_detector=None):
         """`detector` is anything with detect(frame) -> [Detection] and a `device` name, or None
-        when detections come from outside (DL Streamer's gvadetect, or a replay file)."""
+        when detections come from outside (DL Streamer's gvadetect, or a replay file).
+        `type_detector` (optional) is the emergency-vehicle model, same interface."""
         self.cfg = cfg or load_config()
         self.detector = detector
+        self.type_detector = type_detector
+        self.last_type_detections: List[Detection] = []
+        self._last_type_frame = -10 ** 9
         tc = self.cfg["tracker"]
         self.tracker = IouTracker(tc["iou_match"], tc["center_match"], tc["max_age_s"], tc["smooth"])
         self.devices = {"detector": getattr(detector, "device", "external")}
+        if type_detector is not None:
+            self.devices["ev model"] = getattr(type_detector, "device", "external")
         self.last_detections: Optional[List[Detection]] = None  # None = no detector run on this frame
         self._states: Dict[int, _TrackState] = {}
         self._frame = -1
@@ -101,6 +125,18 @@ class Pipeline:
             small = cfg["detector"]["min_box_px"]
             detections = [d for d in detections
                           if d.box[2] - d.box[0] >= small and d.box[3] - d.box[1] >= small]
+        type_dets: Optional[List[Detection]] = None
+        if self.type_detector is not None:
+            every = cfg["detector"]["type_every"]
+            if self._frame - self._last_type_frame >= every:
+                type_dets = [d for d in self.type_detector.detect(frame_bgr) if d.score >= cfg["detector"]["type_conf"]]
+                self._last_type_frame = self._frame
+                self.last_type_detections = type_dets
+            # An emergency vehicle the vehicle detector missed becomes a vehicle too.
+            if type_dets and detections is not None:
+                for d in type_dets:
+                    if all(iou(d.box, o.box) < 0.3 for o in detections):
+                        detections.append(Detection(d.box, d.score, -1, _family(d.label)))
         self.last_detections = detections
 
         tracks = self.tracker.update(detections, t)
@@ -118,6 +154,17 @@ class Pipeline:
                 st = self._states.setdefault(tr.id, _TrackState(cfg))
                 flash = st.flash.update(frame_bgr, tr.box, t, brightness)
                 st.last = flash
+                if type_dets is not None:
+                    match = max(type_dets, key=lambda d: iou(d.box, tr.box), default=None)
+                    if match is not None and iou(match.box, tr.box) >= 0.3:
+                        on = match.score if match.label.endswith("_on") else 0.0
+                        st.types.append((t, _family(match.label), match.score, on))
+                while st.types and t - st.types[0][0] > cfg["detector"]["type_memory_s"]:
+                    st.types.popleft()
+                if st.types:
+                    best = max(st.types, key=lambda x: x[2])
+                    vehicle.vehicle_type, vehicle.type_score = best[1], best[2]
+                    vehicle.lights_on_score = max(x[3] for x in st.types)
                 state, certainty = st.fusion.update(flash, tr.score, t)
                 vehicle.state, vehicle.confidence = state, certainty
                 vehicle.flash_score, vehicle.flash_hz = flash.score, flash.hz
@@ -127,7 +174,10 @@ class Pipeline:
                     vehicle.lightbar_box = flash.lightbar_box
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
             # building up in the background, invisible, until it is strong enough.
-            reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= cfg["fusion"]["min_report_certainty"]
+            fc = cfg["fusion"]
+            typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
+            needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
+            reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
             (result.vehicles if reported else result.candidates).append(vehicle)
 
         self._resolve_shared_lamps(result)

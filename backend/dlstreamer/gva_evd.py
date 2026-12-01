@@ -21,7 +21,7 @@ from gstgva.util import gst_buffer_data  # noqa: E402
 
 # No __file__ here: gvapython does not define it. pipeline.sh puts the repo on PYTHONPATH.
 from ai.evd.config import load_config
-from ai.evd.detector import nms
+from ai.evd.detector import load_type_detector, nms
 from ai.evd.pipeline import Pipeline
 from ai.evd.types import Detection, FrameResult
 from backend.app.output import ResultWriters
@@ -86,7 +86,8 @@ class EvdBridge:
                  detector_device: str = "GPU", draw: bool = True):
         self.cfg = load_config(config)
         self.detector = GvaDetector(self.cfg, detector_device)
-        self.pipeline = Pipeline(self.cfg, detector=self.detector)
+        # The optional emergency-vehicle model runs like in run_dev (OpenVINO on the frame); None if missing.
+        self.pipeline = Pipeline(self.cfg, detector=self.detector, type_detector=load_type_detector(self.cfg))
         self.writers = ResultWriters(out_dir, clip)
         self.overlay = Overlay(self.cfg) if draw else None
         self._index = 0

@@ -10,6 +10,12 @@ detector:
   every_idle: 2           # run the detector every N frames while nothing is suspected
   every_active: 1         # ...and every frame once something is suspected or confirmed
   min_box_px: 8           # ignore boxes smaller than this (keep low: far vehicles are tiny)
+  # Emergency-vehicle model (our fine-tuned YOLO). Missing file = switched off.
+  type_model: ai/models/ev_v6_openvino_model/ev_v6.xml
+  type_device: AUTO       # on the Intel laptop: NPU, so each chip has a job
+  type_conf: 0.25
+  type_every: 2           # run it every N frames
+  type_memory_s: 1.5      # a vehicle keeps its recognised type this long
 
 tracker:
   iou_match: 0.25         # minimum overlap to keep the same ID
@@ -64,7 +70,9 @@ flash:
   lightbar_smooth: 0.5
 
 fusion:
-  min_report_certainty: 0.5 # alert (JSON + screen) only from this certainty up; below it stays invisible
+  min_report_certainty: 0.5 # alert (JSON + screen) from this certainty up, for a recognised emergency vehicle
+  min_report_certainty_untyped: 0.75 # ...and from this up for any other vehicle (unmarked police, model unsure)
+  type_min_score: 0.3     # the emergency-vehicle model must be at least this sure to count as recognised
   lightbar_rel_y: 0.1     # lamps shared by two vehicles belong to the one where they sit this high
   w_flash: 0.75           # certainty = w_flash * flash score + w_det * detector score
   w_det: 0.25

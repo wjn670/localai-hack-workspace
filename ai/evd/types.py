@@ -54,6 +54,9 @@ class VehicleResult:
     flash_score: float = 0.0
     pulse: float = 0.0  # current red+blue light energy in the ROI (the viewer plots this)
     reason: str = ""
+    vehicle_type: str = ""  # from the emergency-vehicle model: "ambulance", "firetruck" or ""
+    type_score: float = 0.0  # its confidence over the last moment, 0-1
+    lights_on_score: float = 0.0  # its single-frame opinion that the beacons are lit, 0-1
 
 
 def _int_box(box: Box, width: int, height: int) -> List[int]:
@@ -106,6 +109,9 @@ class FrameResult:
             "flash_score": round(float(v.flash_score), 3),
             "pulse": round(float(v.pulse), 5),
             "reason": v.reason,
+            "vehicle_type": v.vehicle_type,
+            "type_score": round(float(v.type_score), 3),
+            "lights_on_score": round(float(v.lights_on_score), 3),
         }
         if v.lightbar_box is not None:
             item["lightbar_box_2d"] = _int_box(v.lightbar_box, self.width, self.height)

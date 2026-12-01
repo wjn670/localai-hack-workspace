@@ -11,6 +11,8 @@
 # Default: only the DL Streamer pipeline (fast); the options window can add the OpenCV comparison.
 # Each run is checked against D's labels (vs_labels.py) and scored by C's eval/score.py; its JSON
 # + score.json are pushed to results/dlstreamer/ and the video can go to the shared /outputs/.
+# "Mark errors" in the result window opens review.py: click what was wrong or missed; the marks are
+# saved to results/feedback/ (training data for A) and pushed with the results.
 # Reports: outputs/<clip>.compare.txt, all results: outputs/feedback.md, C's table: outputs/score.txt.
 set -uo pipefail
 
@@ -67,8 +69,7 @@ kind() {
 }
 
 pick() {
-  local url="$1" names=() rows=() name
-  [ -n "$url" ] && mapfile -t names < <(remote_clips "$url")
+  local names=("${NAMES[@]}") rows=() name
   if ! has_window; then
     printf '%s\n' "${names[@]}"
     read -r -p "Clip name from the list, or a path to a video: " name
@@ -84,6 +85,14 @@ pick() {
     --text="ALERT = an emergency vehicle should be detected. trap = nothing should be detected. Click a column title to sort." \
     --column="Here" --column="Type" --column="Clip" --column="What happens" --column="Expected" \
     --print-column=3 "${rows[@]}" 2>/dev/null
+}
+
+# The clip after this one in the list (empty after the last one).
+next_clip() {
+  local i
+  for ((i = 0; i + 1 < ${#NAMES[@]}; i++)); do
+    [ "${NAMES[i]}" = "$1" ] && { echo "${NAMES[i + 1]}"; return; }
+  done
 }
 
 pick_file() {
@@ -136,11 +145,12 @@ run_one() {
   fi
   python3 backend/dlstreamer/vs_labels.py "outputs/gst/$name.debug.jsonl" 2>&1 | tee -a "$report"
   echo "report: $report   video: $video"
-  play "$video"
+  [ "$REVIEW" = 1 ] || play "$video"
   score_results "$name" 2>&1 | tee -a "$report"
   [ "$PUSH" = 1 ] && push_results "$name" 2>&1 | tee -a "$report"
   if [ "$UPLOAD" = 1 ]; then  # videos for D's review: shared /outputs/dlstreamer/, never git
-    bash backend/dlstreamer/upload.sh outputs/gst "$name" 2>&1 | tee -a "$report"
+    bash backend/dlstreamer/upload.sh outputs/gst "$name" > "outputs/$name.upload.log" 2>&1 &
+    echo "upload: running in the background, log: outputs/$name.upload.log"
   fi
   RESULT="$(printf '%s   (logic %s)\nExpected:  %s\n%s\n%s\n%s' "$name" "${LOGIC%%,*}" "${want:-not in data/clips.md}" \
     "$(grep -E '^(DL Streamer: |alerts [AB]|SAME|DIFFERENT)' "$report")" \
@@ -184,6 +194,24 @@ push_results() {
     || echo "results: commit or push failed, files are in $RESULTS/ (push them later with git push)" >&2
 }
 
+# The review page: what was right, wrong or missed on this clip, as training data for A.
+# One file per clip and logic version; opening it again continues from the saved marks.
+review_clip() {
+  local name="$1" video="$2" logic="${LOGIC%%,*}" out
+  out="results/feedback/${name}__$logic.json"
+  python3 backend/dlstreamer/review.py "$video" "outputs/gst/$name.debug.jsonl" "$out" --logic "$logic" || return 0
+  python3 -c 'import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+print("    MARKS: " + (", ".join("#%s %s" % (m["track_id"], m["verdict"]) for m in d["marks"]) or "none"))
+if d["note"]:
+    print("    NOTE: " + " ".join(d["note"].split()))
+print()' "$out" >> outputs/feedback.md
+  [ "$PUSH" = 1 ] || return 0
+  git add "$out" || return 0
+  git diff --cached --quiet -- "$out" && return 0
+  git commit -q -m "B: review marks for $name (logic $logic)" -- "$out" && git pull --rebase -q && git push -q     && echo "review: pushed $out"     || echo "review: commit or push failed, the file is $out (push it later with git push)" >&2
+}
+
 # Keeps every result in outputs/feedback.md.
 log_result() {
   echo "## $(date '+%d.%m %H:%M')  $RESULT" | sed '2,$s/^/    /' >> outputs/feedback.md
@@ -198,6 +226,8 @@ COMPARE="$(grep -s '^EVD_TRY_COMPARE=' .env | cut -d= -f2-)"
 COMPARE="${COMPARE:-0}"
 UPLOAD="$(grep -s '^EVD_TRY_UPLOAD=' .env | cut -d= -f2-)"
 UPLOAD="${UPLOAD:-1}"
+REVIEW="$(grep -s '^EVD_TRY_REVIEW=' .env | cut -d= -f2-)"
+REVIEW="${REVIEW:-1}"
 PUSH="$(grep -s '^EVD_TRY_PUSH=' .env | cut -d= -f2-)"
 PUSH="${PUSH:-1}"
 EVD_OVERLAY="$(grep -s '^EVD_OVERLAY=' .env | cut -d= -f2-)"
@@ -207,12 +237,15 @@ if [ $# -gt 0 ]; then
   clip="$(fetch "$1" "")" || exit 1
   run_one "$clip"
   log_result
+  read -r -p "Mark errors on this clip? [y/N] " mark
+  [ "$mark" = "y" ] && review_clip "$(basename "${clip%.*}")" "$clip"
   exit
 fi
 
 # What the annotated videos show (read by backend/app/overlay.py). Asked once, remembered in .env.
 overlay_options() {
-  local saved on suspect=FALSE idle=FALSE lightbar=TRUE compare=FALSE upload=FALSE push=FALSE chosen rc min=30
+  local saved on suspect=FALSE idle=FALSE lightbar=TRUE compare=FALSE upload=FALSE push=FALSE review=FALSE chosen rc min=30
+  [ "$REVIEW" = 1 ] && review=TRUE
   [ "$COMPARE" = 1 ] && compare=TRUE
   [ "$UPLOAD" = 1 ] && upload=TRUE
   [ "$PUSH" = 1 ] && push=TRUE
@@ -225,9 +258,10 @@ overlay_options() {
     [ -n "$on" ] && min="$(awk -v v="$on" 'BEGIN {printf "%d", v * 100}')"
   fi
   if has_window; then
-    chosen="$(zenity --list --checklist --title="Options" --width=700 --height=330 \
+    chosen="$(zenity --list --checklist --title="Options" --width=700 --height=360 \
       --text="Red EMERGENCY boxes are always drawn. Switch the rest on or off:" \
       --column="On" --column="key" --column="What" --hide-column=2 --print-column=2 --separator=, \
+      "$review" review "Open the review page after each clip (instead of the video player)" \
       "$suspect" suspect "SUSPECT boxes (amber: maybe a flashing light, not yet confirmed)" \
       "$idle" idle "Grey boxes on every vehicle the detector sees" \
       "$lightbar" lightbar "Lightbar box (cyan) and the light pulse graph" \
@@ -236,7 +270,8 @@ overlay_options() {
       "$upload" upload "Upload the videos + JSON to the shared /outputs/dlstreamer/ folder (for D's review)" 2>/dev/null)"
     rc=$?
     if [ $rc -eq 0 ]; then
-      suspect=FALSE; idle=FALSE; lightbar=FALSE; compare=FALSE; upload=FALSE; push=FALSE
+      suspect=FALSE; idle=FALSE; lightbar=FALSE; compare=FALSE; upload=FALSE; push=FALSE; review=FALSE
+      [[ ",$chosen," == *",review,"* ]] && review=TRUE
       [[ ",$chosen," == *",upload,"* ]] && upload=TRUE
       [[ ",$chosen," == *",push,"* ]] && push=TRUE
       [[ ",$chosen," == *",suspect,"* ]] && suspect=TRUE
@@ -253,31 +288,62 @@ overlay_options() {
   COMPARE="$([ $compare = TRUE ] && echo 1 || echo 0)"
   UPLOAD="$([ $upload = TRUE ] && echo 1 || echo 0)"
   PUSH="$([ $push = TRUE ] && echo 1 || echo 0)"
+  REVIEW="$([ $review = TRUE ] && echo 1 || echo 0)"
   export EVD_OVERLAY
-  { grep -sv '^EVD_OVERLAY=\|^EVD_TRY_COMPARE=\|^EVD_TRY_UPLOAD=\|^EVD_TRY_PUSH=' .env
+  { grep -sv '^EVD_OVERLAY=\|^EVD_TRY_COMPARE=\|^EVD_TRY_UPLOAD=\|^EVD_TRY_PUSH=\|^EVD_TRY_REVIEW=' .env
     echo "EVD_OVERLAY=$EVD_OVERLAY"; echo "EVD_TRY_COMPARE=$COMPARE"
-    echo "EVD_TRY_UPLOAD=$UPLOAD"; echo "EVD_TRY_PUSH=$PUSH"; } > .env.tmp && mv .env.tmp .env
+    echo "EVD_TRY_UPLOAD=$UPLOAD"; echo "EVD_TRY_PUSH=$PUSH"
+    echo "EVD_TRY_REVIEW=$REVIEW"; } > .env.tmp && mv .env.tmp .env
   echo "overlay: $EVD_OVERLAY   compare: $COMPARE   push JSON: $PUSH   upload to share: $UPLOAD"
 }
 
 overlay_options
 URL="$(share_url)"
+NAMES=()
+[ -n "$URL" ] && mapfile -t NAMES < <(remote_clips "$URL")
+NEXT="" PREFETCH=""
 while true; do
-  choice="$(pick "$URL")"
+  choice="${NEXT:-$(pick)}"
+  NEXT=""
   [ -n "$choice" ] || break
   [ "$choice" = "$OTHER" ] && { choice="$(pick_file)"; [ -n "$choice" ] || continue; }
+  [ -n "$PREFETCH" ] && wait "$PREFETCH" 2>/dev/null
   clip="$(fetch "$choice" "$URL")" || continue
+  # Download the following clip while this one runs.
+  following="$(next_clip "$choice")"
+  PREFETCH=""
+  [ -n "$following" ] && { fetch "$following" "$URL" >/dev/null 2>&1 & PREFETCH=$!; }
   RESULT=""
   run_one "$clip"
   log_result
+  name="$(basename "${clip%.*}")"
+  [ "$REVIEW" = 1 ] && review_clip "$name" "$clip"
   if has_window; then
-    # zenity reads the text as markup: escape &, < and >.
-    zenity --question --width=750 --title="Result" --ok-label="Next clip" --cancel-label="Quit" \
-      --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")" 2>/dev/null || break
+    # "Next clip" runs the following one in the list. An extra button prints its label.
+    quit=0
+    while true; do
+      # zenity reads the text as markup: escape &, < and >.
+      buttons=(--extra-button="Mark errors" --extra-button="Pick another")
+      answer="$(zenity --question --width=750 --title="Result" --cancel-label="Quit" \
+        --ok-label="Next clip${following:+: $following}" "${buttons[@]}" \
+        --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")" 2>/dev/null)"
+      rc=$?
+      case "$answer" in
+        "Mark errors") review_clip "$name" "$clip" ;;
+        "Pick another") break ;;
+        *) if [ $rc -eq 0 ]; then NEXT="$following"; else quit=1; fi; break ;;
+      esac
+    done
+    [ $quit -eq 0 ] || break
   else
     echo "$RESULT"
+    if [ "$REVIEW" != 1 ]; then
+      read -r -p "Mark errors on this clip? [y/N] " mark
+      [ "$mark" = "y" ] && review_clip "$name" "$clip"
+    fi
     read -r -p "Next clip? [y/N] " again
     [ "$again" = "y" ] || break
   fi
 done
+wait  # background uploads and downloads
 echo "All results: outputs/feedback.md   C's scores: outputs/score.txt"

@@ -35,7 +35,7 @@ Story and psychology for everyone: `team/STORY.md`.
 |---|---|---|---|---|
 | 1.1 | YOLO through OpenVINO on iGPU (COCO vehicles first), boxes in original pixels | A | todo | boxes correct on a fisheye frame |
 | 1.2 | Flash analysis v1 per track + `lightbar_box_2d` + hysteresis | A | todo | alerts on a flashing clip, not on a turn-signal clip |
-| 1.3 | DL Streamer pipeline calling `ai/evd` via `gvapython`, FPS overlay, H.264 out | B | todo | same JSONL as `run_dev.py` on one clip |
+| 1.3 | DL Streamer pipeline calling `ai/evd` via `gvapython`, FPS overlay, H.264 out | B | doing | same JSONL as `run_dev.py` on one clip |
 | 1.4 | `./run.sh <mp4>` on the Intel laptop, never crashes on a bad frame | B | todo | runs on 3 different clips |
 | 1.5 | Labels for all clips, tune/test split | D | todo | `data/labels.csv` complete |
 | 1.6 | `eval/score.py`: F1, FPR, TTAL per clip and total, tune vs test | C | todo | prints a table for 3 clips |

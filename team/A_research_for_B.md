@@ -68,6 +68,8 @@ Measured experiments (`python ai/tools/truth_score.py outputs/feat outputs/exp_*
 | baseline (feat) | 67% | 27% | 1118 s | 0.22 | 0.336 |
 | v_min 200 + s_min 110 + night cap + roof band 0.08 | 45% | 23% | 799 s | 0.26 | 0.326 |
 | v_min 200 + s_min 110 only ("emitter") | 43% | 22% | 762 s | 0.27 | 0.332 |
+| night multiplier cap only (floor 0.4) | 67% | 27% | 1114 s | 0.23 | 0.337 |
+| roof band 0.08 only (was 0.25) | 64% | 25% | 1120 s | 0.23 | 0.342 |
 Traps barely move with colour thresholds (brakelights 29 s, billboards 35 s, hazards 14 s).
 
 Simulated on the baseline outputs (suppressing alerts afterwards, scripts in `team/research/`):

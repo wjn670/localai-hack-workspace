@@ -3,8 +3,8 @@
 Keep this file under ~80 lines: it is sent with every request.
 
 ## Project
-- Idea: <one sentence, filled at kickoff>
-- Demo moment: <the 30 seconds the jury must see>. Every task serves this moment.
+- Idea (draft): detect active emergency vehicles (flashing lights) in dashcam video, frame by frame. See SPEC.md.
+- Demo moment (draft): annotated video with an obvious ALERT banner, vehicle and lightbar boxes, FPS + device. Every task serves this moment.
 - Local AI only: inference runs on the laptop. No cloud AI APIs in the product.
 
 ## Team and lanes (only edit your own lane without asking)
@@ -39,8 +39,8 @@ SPEC.md (API contract) changes only after A and B agree.
 - Small commits, pushed often. Never force-push. Never rewrite main.
 
 ## Stack (fill at kickoff, then don't re-litigate)
-- Model runtime: <Ollama | LM Studio | llama.cpp> at <http://localhost:11434>
-- Model: <name, size, quant>. All model calls go through `ai/llm.py` (or equivalent).
+- Model runtime (draft): OpenVINO on Intel CPU / iGPU / NPU (Python + OpenCV)
+- Model (draft): YOLO11n INT8 vehicle detector. Flash analysis is our own code.
 - Backend: <...>  Frontend: <...>
 - Start everything: `./run.sh`
 

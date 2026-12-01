@@ -6,20 +6,15 @@ our overlay into the frame, and writes both JSONL files.
 """
 from __future__ import annotations
 
-import sys
 import time
 import traceback
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from ai.evd.config import load_config  # noqa: E402
-from ai.evd.pipeline import Pipeline  # noqa: E402
-from ai.evd.types import Detection, FrameResult  # noqa: E402
-from backend.app.output import ResultWriters  # noqa: E402
-from backend.app.overlay import Overlay  # noqa: E402
+# No __file__ here: gvapython does not define it. pipeline.sh puts the repo on PYTHONPATH.
+from ai.evd.config import load_config
+from ai.evd.pipeline import Pipeline
+from ai.evd.types import Detection, FrameResult
+from backend.app.output import ResultWriters
+from backend.app.overlay import Overlay
 
 
 class EvdBridge:

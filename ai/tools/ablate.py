@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Callable, Dict, List
@@ -45,7 +46,34 @@ RULES: Dict[str, Callable[[dict], bool]] = {
         lambda v: v["lf"].get("area", 0.0) > 0.35,
     "not recognised as an emergency vehicle by the model":
         lambda v: v.get("type_score", 0.0) < 0.3,
+    "certainty below 60%":
+        lambda v: v["certainty"] < 0.6,
+    "certainty below 70%":
+        lambda v: v["certainty"] < 0.7,
+    "fewer than 5 on/off changes":
+        lambda v: _transitions(v) < 5,
+    "red only AND (not alternating OR low on the vehicle)":
+        lambda v: v["colors"] == ["red"] and (not v["lf"].get("alternating", False) or v["lf"].get("rel_y", 0) > 0.35),
+    "red only AND no saturated core":
+        lambda v: v["colors"] == ["red"] and v["lf"].get("core", 1.0) < 0.1,
+    # D's proposals (2026-12-01):
+    "D1 roof/beltline: red only below 30% of box, untyped, not alternating":
+        lambda v: v["colors"] == ["red"] and v["lf"].get("rel_y", 0) > 0.30 and v.get("type_score", 0) < 0.3
+        and not v["lf"].get("alternating", False),
+    "D2 untyped red only: <4 on/off, or <2.3 Hz and not alternating":
+        lambda v: v["colors"] == ["red"] and v.get("type_score", 0) < 0.3
+        and (_transitions(v) < 4 or (v.get("flash_hz", 0) < 2.3 and not v["lf"].get("alternating", False))),
+    "D2b in-phase symmetric pair low on the vehicle":
+        lambda v: v["lf"].get("pair_corr", 0) > 0.6 and v["lf"].get("rel_y", 0) > 0.30,
 }
+
+# Rules on time, not on a single frame: an alert only counts once it has lasted this long.
+DEBOUNCE_S = [0.3, 0.5, 0.8]
+
+
+def _transitions(v: dict) -> int:
+    m = re.search(r"(\d+) on/off", v.get("reason", ""))
+    return int(m.group(1)) if m else 0
 
 
 def load(out: Path) -> List[dict]:
@@ -62,13 +90,16 @@ def load(out: Path) -> List[dict]:
     return clips
 
 
-def score(clips: List[dict], suppress: Callable[[dict], bool]) -> dict:
+def score(clips: List[dict], suppress: Callable[[dict], bool], debounce_s: float = 0.0) -> dict:
     tp = fp = fn = 0
     for clip in clips:
+        since: Dict[int, float] = {}  # track id -> time its (kept) alert started
         for f in clip["frames"]:
             truth = any(a <= f["t"] <= b for a, b in clip["windows"])
             kept = [v for v in f["vehicles"] if "lf" not in v or not suppress(v)]
-            alert = bool(kept)
+            ids = {v["track_id"] for v in kept}
+            since = {tid: since.get(tid, f["t"]) for tid in ids}
+            alert = any(f["t"] - since[tid] >= debounce_s for tid in ids)
             tp += alert and truth
             fp += alert and not truth
             fn += (not alert) and truth
@@ -97,6 +128,12 @@ def main() -> int:
         print("%-70s %8.0f%% %8.0f%% %6.2f %6.2f %6.3f%s" % (
             name[:70], 100 * (base["fp"] - s["fp"]) / max(base["fp"], 1), 100 * (base["tp"] - s["tp"]) / max(base["tp"], 1),
             s["precision"], s["recall"], s["f1"], "  <- helps" if s["f1"] > base["f1"] + 0.005 else ""))
+    for d in DEBOUNCE_S:
+        s = score(clips, lambda v: False, d)
+        print("%-70s %8.0f%% %8.0f%% %6.2f %6.2f %6.3f%s" % (
+            ("alert only after it lasted %.1f s" % d)[:70], 100 * (base["fp"] - s["fp"]) / max(base["fp"], 1),
+            100 * (base["tp"] - s["tp"]) / max(base["tp"], 1), s["precision"], s["recall"], s["f1"],
+            "  <- helps" if s["f1"] > base["f1"] + 0.005 else ""))
     # Greedy combination: add rules while F1 improves.
     chosen: List[str] = []
     best = base["f1"]

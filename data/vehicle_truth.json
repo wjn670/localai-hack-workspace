@@ -1,0 +1,1840 @@
+{
+ "about": "Which vehicle is the real emergency vehicle, in frames sampled inside D's labelled events (tune clips). Marked by eye by A's Claude on 2026-12-01 from outputs of commit 27ea49a. status ok: the listed ev_boxes are the emergency vehicle and every other vehicle is not (ev_boxes empty = it is hidden or not boxed by the detector). status unsure: only the listed boxes are known. Boxes in original frame pixels; match other runs by overlap.",
+ "frames": [
+  {
+   "clip": "day_au_fire_engine",
+   "frame": 950,
+   "t": 31.667,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     2,
+     0,
+     708,
+     874
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 742,
+   "t": 24.733,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     1043,
+     553,
+     1430,
+     858
+    ]
+   ]
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 808,
+   "t": 26.933,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     1313,
+     372,
+     1448,
+     499
+    ]
+   ]
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 841,
+   "t": 28.033,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     52,
+     559,
+     651,
+     838
+    ]
+   ]
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 1046,
+   "t": 34.867,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1210,
+     587,
+     1555,
+     916
+    ],
+    [
+     1332,
+     723,
+     1372,
+     786
+    ],
+    [
+     1491,
+     677,
+     1523,
+     780
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 1078,
+   "t": 35.933,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1008,
+     606,
+     1176,
+     795
+    ],
+    [
+     913,
+     612,
+     1111,
+     784
+    ],
+    [
+     951,
+     611,
+     993,
+     642
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 1109,
+   "t": 36.967,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     778,
+     616,
+     893,
+     750
+    ],
+    [
+     821,
+     603,
+     1092,
+     835
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 1141,
+   "t": 38.033,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     637,
+     579,
+     675,
+     609
+    ],
+    [
+     579,
+     635,
+     632,
+     678
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 1173,
+   "t": 39.1,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     758,
+     425,
+     853,
+     560
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 1205,
+   "t": 40.167,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     835,
+     451,
+     916,
+     538
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "day_uk_ambulance_overtake",
+   "frame": 1236,
+   "t": 41.2,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     917,
+     455,
+     997,
+     546
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "fisheye_ny_ems",
+   "frame": 292,
+   "t": 9.733,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     10,
+     132,
+     807,
+     864
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "fisheye_ny_ems",
+   "frame": 321,
+   "t": 10.7,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     610,
+     377,
+     1021,
+     736
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "fisheye_ny_ems",
+   "frame": 350,
+   "t": 11.667,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     746,
+     376,
+     1079,
+     707
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "fisheye_ny_ems",
+   "frame": 379,
+   "t": 12.633,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     803,
+     366,
+     1117,
+     705
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "fisheye_ny_ems",
+   "frame": 409,
+   "t": 13.633,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     842,
+     364,
+     1151,
+     711
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "fisheye_ny_ems",
+   "frame": 438,
+   "t": 14.6,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     889,
+     393,
+     1167,
+     704
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "fisheye_ny_ems",
+   "frame": 467,
+   "t": 15.567,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     903,
+     427,
+     1154,
+     686
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "lowq_russia_pedestrian",
+   "frame": 245,
+   "t": 8.167,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     140,
+     214,
+     333,
+     366
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 70,
+   "t": 2.8,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     811,
+     444,
+     1369,
+     966
+    ]
+   ]
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 98,
+   "t": 3.92,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     741,
+     439,
+     1385,
+     1044
+    ],
+    [
+     10,
+     424,
+     499,
+     766
+    ]
+   ]
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 126,
+   "t": 5.04,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     770,
+     441,
+     1381,
+     1054
+    ]
+   ]
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 155,
+   "t": 6.2,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     819,
+     439,
+     1359,
+     930
+    ]
+   ]
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 183,
+   "t": 7.32,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     812,
+     448,
+     1363,
+     943
+    ],
+    [
+     128,
+     475,
+     561,
+     714
+    ]
+   ]
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 239,
+   "t": 9.56,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     443,
+     416,
+     790,
+     668
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 267,
+   "t": 10.68,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1,
+     134,
+     640,
+     966
+    ],
+    [
+     1,
+     484,
+     215,
+     895
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 333,
+   "t": 13.32,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1263,
+     375,
+     1919,
+     1018
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 360,
+   "t": 14.4,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1276,
+     564,
+     1606,
+     829
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 387,
+   "t": 15.48,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1232,
+     621,
+     1385,
+     749
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 414,
+   "t": 16.56,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1187,
+     638,
+     1295,
+     722
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_ambulance_trafficjam",
+   "frame": 441,
+   "t": 17.64,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1156,
+     644,
+     1227,
+     699
+    ],
+    [
+     1231,
+     660,
+     1298,
+     703
+    ],
+    [
+     1165,
+     668,
+     1226,
+     700
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_medicwest_oncoming",
+   "frame": 140,
+   "t": 4.667,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_medicwest_oncoming",
+   "frame": 196,
+   "t": 6.533,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_medicwest_oncoming",
+   "frame": 252,
+   "t": 8.4,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "night_medicwest_oncoming",
+   "frame": 280,
+   "t": 9.333,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 476,
+   "t": 15.867,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     444,
+     415,
+     831,
+     789
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 507,
+   "t": 16.9,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     672,
+     431,
+     930,
+     722
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 538,
+   "t": 17.933,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     704,
+     475,
+     918,
+     720
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 569,
+   "t": 18.967,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     669,
+     449,
+     865,
+     684
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 600,
+   "t": 20.0,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     688,
+     557,
+     865,
+     786
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 632,
+   "t": 21.067,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     600,
+     455,
+     776,
+     678
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 663,
+   "t": 22.1,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     587,
+     472,
+     753,
+     678
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 694,
+   "t": 23.133,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     615,
+     488,
+     762,
+     671
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 725,
+   "t": 24.167,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     706,
+     506,
+     802,
+     630
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_nieprzepuszczenie_karetki",
+   "frame": 756,
+   "t": 25.2,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     776,
+     522,
+     838,
+     600
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_przepuszczanie_karetki",
+   "frame": 613,
+   "t": 20.454,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1298,
+     395,
+     1711,
+     733
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_przepuszczanie_karetki",
+   "frame": 642,
+   "t": 21.421,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1207,
+     509,
+     1417,
+     635
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_przepuszczanie_karetki",
+   "frame": 672,
+   "t": 22.422,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1164,
+     544,
+     1291,
+     587
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_przepuszczanie_karetki",
+   "frame": 702,
+   "t": 23.423,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1327,
+     582,
+     1400,
+     633
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_przepuszczanie_karetki",
+   "frame": 731,
+   "t": 24.391,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_straz_pozarna_czolowka",
+   "frame": 692,
+   "t": 23.067,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     912,
+     799,
+     999,
+     892
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "pl_straz_pozarna_czolowka",
+   "frame": 720,
+   "t": 24.0,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     252,
+     701,
+     452,
+     927
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 576,
+   "t": 9.61,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     880,
+     512,
+     911,
+     545
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 641,
+   "t": 10.694,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     968,
+     511,
+     1007,
+     553
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 706,
+   "t": 11.778,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1028,
+     458,
+     1153,
+     559
+    ],
+    [
+     1067,
+     490,
+     1117,
+     550
+    ],
+    [
+     972,
+     504,
+     1012,
+     553
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 771,
+   "t": 12.863,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     956,
+     497,
+     1019,
+     554
+    ],
+    [
+     963,
+     511,
+     1018,
+     555
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 836,
+   "t": 13.947,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     964,
+     460,
+     1047,
+     563
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 902,
+   "t": 15.048,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     988,
+     467,
+     1085,
+     577
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 967,
+   "t": 16.133,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1003,
+     409,
+     1136,
+     592
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 1032,
+   "t": 17.217,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1038,
+     432,
+     1198,
+     616
+    ],
+    [
+     1091,
+     503,
+     1176,
+     596
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 1097,
+   "t": 18.302,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1045,
+     347,
+     1329,
+     670
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "snow_ambulance_yielding",
+   "frame": 1162,
+   "t": 19.386,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1093,
+     218,
+     1798,
+     795
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 94,
+   "t": 3.133,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     928,
+     506,
+     965,
+     545
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 123,
+   "t": 4.1,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     988,
+     510,
+     1057,
+     574
+    ],
+    [
+     954,
+     506,
+     996,
+     547
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 152,
+   "t": 5.067,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1035,
+     514,
+     1127,
+     589
+    ],
+    [
+     991,
+     506,
+     1043,
+     554
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 181,
+   "t": 6.033,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1026,
+     509,
+     1095,
+     560
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 209,
+   "t": 6.967,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1067,
+     516,
+     1153,
+     581
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 238,
+   "t": 7.933,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1370,
+     563,
+     1772,
+     781
+    ],
+    [
+     1391,
+     576,
+     1682,
+     751
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 267,
+   "t": 8.9,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     1512,
+     585,
+     1920,
+     787
+    ]
+   ]
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 296,
+   "t": 9.867,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1389,
+     571,
+     1837,
+     764
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 364,
+   "t": 12.133,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1667,
+     616,
+     1918,
+     806
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 396,
+   "t": 13.2,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_ambulance_shoulder",
+   "frame": 429,
+   "t": 14.3,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1260,
+     472,
+     1662,
+     697
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2206,
+   "t": 73.533,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     565,
+     159,
+     857,
+     381
+    ]
+   ]
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2354,
+   "t": 78.467,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     629,
+     142,
+     698,
+     194
+    ]
+   ]
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2384,
+   "t": 79.467,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     2,
+     257,
+     606,
+     713
+    ]
+   ]
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2414,
+   "t": 80.467,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     1215,
+     174,
+     1334,
+     257
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2443,
+   "t": 81.433,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1267,
+     173,
+     1456,
+     301
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2473,
+   "t": 82.433,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1393,
+     201,
+     1828,
+     446
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2534,
+   "t": 84.467,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     1180,
+     143,
+     1236,
+     182
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2564,
+   "t": 85.467,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     0,
+     382,
+     1920,
+     1080
+    ]
+   ]
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2593,
+   "t": 86.433,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     1221,
+     142,
+     1318,
+     216
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2623,
+   "t": 87.433,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     1254,
+     151,
+     1389,
+     253
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2653,
+   "t": 88.433,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     1334,
+     166,
+     1563,
+     312
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2683,
+   "t": 89.433,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     1513,
+     208,
+     1920,
+     499
+    ]
+   ],
+   "not_ev_boxes": [
+    [
+     18,
+     185,
+     808,
+     671
+    ]
+   ]
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2713,
+   "t": 90.433,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1297,
+     150,
+     1415,
+     243
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2742,
+   "t": 91.4,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1357,
+     159,
+     1552,
+     292
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "still_dallas_police_roadside",
+   "frame": 2772,
+   "t": 92.4,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1486,
+     190,
+     1920,
+     423
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1618,
+   "t": 64.72,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     220,
+     229,
+     238,
+     262
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1645,
+   "t": 65.8,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     211,
+     228,
+     238,
+     266
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1671,
+   "t": 66.84,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     201,
+     225,
+     238,
+     271
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1698,
+   "t": 67.92,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     190,
+     223,
+     238,
+     277
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1725,
+   "t": 69.0,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     184,
+     222,
+     236,
+     279
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1751,
+   "t": 70.04,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     182,
+     222,
+     232,
+     278
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1778,
+   "t": 71.12,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     181,
+     221,
+     233,
+     280
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1949,
+   "t": 77.96,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     469,
+     74,
+     639,
+     273
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 1990,
+   "t": 79.6,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     423,
+     155,
+     478,
+     215
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2032,
+   "t": 81.28,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     409,
+     172,
+     439,
+     207
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2073,
+   "t": 82.92,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     395,
+     192,
+     412,
+     213
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2115,
+   "t": 84.6,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     380,
+     184,
+     395,
+     203
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2156,
+   "t": 86.24,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     376,
+     186,
+     388,
+     199
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2198,
+   "t": 87.92,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     348,
+     186,
+     361,
+     198
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2239,
+   "t": 89.56,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2281,
+   "t": 91.24,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "uk_red_light_emergency",
+   "frame": 2322,
+   "t": 92.88,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     296,
+     182,
+     333,
+     203
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 283,
+   "t": 9.433,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     1038,
+     263,
+     1916,
+     780
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 362,
+   "t": 12.067,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     557,
+     197,
+     1917,
+     846
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 442,
+   "t": 14.733,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     993,
+     589,
+     1178,
+     724
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 522,
+   "t": 17.4,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     763,
+     652,
+     891,
+     711
+    ],
+    [
+     681,
+     652,
+     725,
+     687
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 601,
+   "t": 20.033,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     604,
+     589,
+     730,
+     708
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 681,
+   "t": 22.7,
+   "status": "ok",
+   "ev_boxes": [
+    [
+     723,
+     561,
+     908,
+     726
+    ]
+   ],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 760,
+   "t": 25.333,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 920,
+   "t": 30.667,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_firetruck_lights_no_siren",
+   "frame": 999,
+   "t": 33.3,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_preemption_traffic_signal",
+   "frame": 256,
+   "t": 8.542,
+   "status": "ok",
+   "ev_boxes": [],
+   "not_ev_boxes": []
+  },
+  {
+   "clip": "us_preemption_traffic_signal",
+   "frame": 430,
+   "t": 14.348,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     0,
+     306,
+     108,
+     414
+    ]
+   ]
+  },
+  {
+   "clip": "us_preemption_traffic_signal",
+   "frame": 516,
+   "t": 17.217,
+   "status": "unsure",
+   "ev_boxes": [],
+   "not_ev_boxes": [
+    [
+     10,
+     299,
+     111,
+     379
+    ]
+   ]
+  },
+  {
+   "clip": "us_preemption_traffic_signal",
+   "frame": 863,
+   "t": 28.795,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     406,
+     291,
+     495,
+     384
+    ]
+   ],
+   "not_ev_boxes": [
+    [
+     97,
+     294,
+     235,
+     407
+    ],
+    [
+     37,
+     336,
+     100,
+     411
+    ]
+   ]
+  },
+  {
+   "clip": "us_preemption_traffic_signal",
+   "frame": 1037,
+   "t": 34.601,
+   "status": "unsure",
+   "ev_boxes": [
+    [
+     125,
+     261,
+     250,
+     381
+    ]
+   ],
+   "not_ev_boxes": []
+  }
+ ]
+}

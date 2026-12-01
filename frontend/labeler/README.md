@@ -9,15 +9,17 @@ No install. Double-click `index.html` (Chrome or Edge). Nothing is uploaded: vid
 4. `,` / `.` (or arrow keys) move exactly one frame. The page shows the real frame number and FPS read from the file
    (green line = exact). Fix any row in the table if needed. **[** and **]** switch clips.
 
-## Submit (once, then automatic)
-1. Click **Connect data/ folder** and pick the `data` folder of your clone of the repo. From then on `labels.csv`
-   and `labels.json` are saved there after every change (an existing `labels.csv` there is loaded first).
-2. When you are done (or at any time), double-click **`push-labels.command`** (Mac) or **`push-labels.cmd`** (Windows).
-   It commits and pushes just those two files on your current branch. A browser cannot run git itself, so this is the one extra click.
-   No Chrome/Edge? Use **Download both files**, move them into `data/`, then run the push script.
+## Submit — files match video names (`<clip>.json` & `<clip>.csv`)
+- **Option A — automatic into the repo (recommended in Chrome/Edge):**
+  1. Click **Connect data/ folder** and pick the `data` folder of your clone once.
+  2. Every video `foo.mp4` automatically saves its own **`data/labels/foo.json`** and **`data/labels/foo.csv`** (plus keeps the combined `data/labels.csv` & `data/labels.json` updated for `eval/score.py`).
+  3. Double-click **`push-labels.command`** (Mac) or **`push-labels.cmd`** (Windows) to commit and push them to GitHub.
+- **Option B — direct download (any browser):**
+  - Click **Save `<clip>.json`** to download `<clip>.json` + `<clip>.csv` for the open video, or **Download all clips** to get `<clip>.json` for every labeled video plus `labels.csv`. Move them into `data/labels/` (and `labels.csv` into `data/`), then run the push script.
 
-## Files
-- `labels.csv`: the team contract, `clip,split,event_start_s,event_end_s,kind,notes` (clip = video name without extension; seconds from the first frame; an empty-time row = no event in that clip).
-- `labels.json`: same labels plus per clip `fps`, `frame_count`, and `start_frame` / `end_frame` (0-based, both included).
+## File formats
+- `data/labels/<clip>.json` — exact same name as `<clip>.mp4`: stores `clip`, `video_file`, `split`, `fps`, `frame_count`, `duration_s`, and `events` with `start_s`, `end_s`, `start_frame`, `end_frame` (0-based, both included).
+- `data/labels/<clip>.csv` — per-clip CSV rows matching the video name.
+- `data/labels.csv` — combined team contract (`clip,split,event_start_s,event_end_s,kind,notes`) read by `eval/score.py`.
 
 Videos must be H.264 MP4. Dev check: `node frontend/labeler/csv-check.js`.

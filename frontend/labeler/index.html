@@ -123,13 +123,14 @@
     <h2 style="margin-top:22px">Submit</h2>
     <div class="row" style="margin-top:0">
       <button class="accent" id="connectBtn">Connect data/ folder</button>
+      <button class="accent" id="downloadClipBtn">Save clip.json</button>
     </div>
-    <p class="hint">Pick the repo's <code>data</code> folder once. <code>labels.csv</code> and <code>labels.json</code> are then saved there after every change. Then run <code>push-labels</code> to send them to GitHub.</p>
+    <p class="hint">Pick the repo's <code>data</code> folder once: each video saves its own <code>data/labels/&lt;clip&gt;.json</code> + <code>&lt;clip&gt;.csv</code> (plus combined <code>data/labels.csv</code>). Then run <code>push-labels</code>.</p>
     <div class="row">
-      <button id="downloadBtn">Download both files</button>
+      <button id="downloadBtn">Download all clips</button>
       <button id="copyBtn">Copy CSV</button>
-      <button id="openCsv">Load labels.csv</button>
-      <input type="file" id="csvIn" accept=".csv,text/csv" hidden>
+      <button id="openCsv">Load labels</button>
+      <input type="file" id="csvIn" accept=".json,.csv,application/json,text/csv" multiple hidden>
     </div>
     <p id="toast"></p>
     <p id="file-line"></p>
@@ -146,10 +147,11 @@ let clips = [];        // {name, url, file}
 let cur = -1;
 let rows = [];         // {clip, split, start, end, kind, notes}; start/end = seconds or null
 let splits = {};       // clip -> 'tune' | 'test'
-let info = {};         // clip -> {fps, frames, duration, source: 'mp4-index'|'estimated', vfr}
+let info = {};         // clip -> {fps, frames, duration, source: 'mp4-index'|'estimated', vfr, videoFile}
 let tables = {};       // clip -> Float64Array of presentation times of every frame (this session)
 let pendingStart = null;
 let dir = null;        // data/ folder handle (File System Access API)
+let savedClips = new Set(); // clip names written to data/labels/ in this session
 
 KINDS.forEach(k => { const o = document.createElement('option'); o.textContent = k; $('kind').appendChild(o); });
 
@@ -261,26 +263,38 @@ function restore() {
   try { const s = JSON.parse(localStorage.getItem(STORE)); rows = s.rows || []; splits = s.splits || {}; info = s.info || {}; } catch { }
 }
 
-/* ---------- export: CSV (the contract) + JSON (frames, fps, per clip) ---------- */
+/* ---------- export: per-clip <clip>.json / <clip>.csv + combined labels.csv / labels.json ---------- */
+/* export-start */
 const esc = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : String(s);
 const num4 = t => (t === null ? '' : r4(t).toFixed(4));
-function sortedRows() { return [...rows].sort((a, b) => a.clip.localeCompare(b.clip) || (a.start ?? -1) - (b.start ?? -1)); }
-function toCsv() {
+function sortedRows(forClip = null) {
+  const list = forClip ? rows.filter(r => r.clip === forClip) : rows;
+  return [...list].sort((a, b) => a.clip.localeCompare(b.clip) || (a.start ?? -1) - (b.start ?? -1));
+}
+function toCsv(forClip = null) {
   return ['clip,split,event_start_s,event_end_s,kind,notes',
-    ...sortedRows().map(r => [r.clip, r.split, num4(r.start), num4(r.end), r.kind, r.notes].map(esc).join(','))].join('\n') + '\n';
+    ...sortedRows(forClip).map(r => [r.clip, r.split, num4(r.start), num4(r.end), r.kind, r.notes].map(esc).join(','))].join('\n') + '\n';
+}
+function buildClipObj(clip) {
+  const crs = sortedRows(clip);
+  const i = info[clip] || {};
+  const c = { clip, video_file: i.videoFile || (clip + '.mp4'), split: crs[0]?.split || splits[clip] || 'tune',
+    fps: i.fps ? r4(i.fps) : null, frame_count: i.frames ?? null, duration_s: i.duration ? r4(i.duration) : null,
+    fps_source: i.source ?? null, variable_frame_rate: !!i.vfr, no_event: false, events: [] };
+  for (const r of crs) {
+    if (r.start === null) { c.no_event = true; c.no_event_kind = r.kind; if (r.notes) c.notes = r.notes; continue; }
+    c.events.push({ kind: r.kind, start_s: r4(r.start), end_s: r4(r.end ?? r.start),
+      start_frame: frameOf(clip, r.start), end_frame: frameOf(clip, r.end ?? r.start), notes: r.notes });
+  }
+  return c;
+}
+function toClipJson(clip) {
+  return JSON.stringify({ version: 1, generated_at: new Date().toISOString(), ...buildClipObj(clip) }, null, 2) + '\n';
 }
 function toJson() {
   const out = { version: 1, generated_at: new Date().toISOString(),
     note: 'Times in seconds from the first frame. start_frame/end_frame are 0-based and BOTH included.', clips: {} };
-  for (const r of sortedRows()) {
-    const i = info[r.clip] || {};
-    const c = out.clips[r.clip] ||= { split: r.split, fps: i.fps ? r4(i.fps) : null, frame_count: i.frames ?? null,
-      duration_s: i.duration ? r4(i.duration) : null, fps_source: i.source ?? null, variable_frame_rate: !!i.vfr,
-      no_event: false, events: [] };
-    if (r.start === null) { c.no_event = true; c.no_event_kind = r.kind; if (r.notes) c.notes = r.notes; continue; }
-    c.events.push({ kind: r.kind, start_s: r4(r.start), end_s: r4(r.end ?? r.start),
-      start_frame: frameOf(r.clip, r.start), end_frame: frameOf(r.clip, r.end ?? r.start), notes: r.notes });
-  }
+  for (const clip of [...new Set(sortedRows().map(r => r.clip))]) out.clips[clip] = buildClipObj(clip);
   return JSON.stringify(out, null, 2) + '\n';
 }
 function parseCsv(text) {
@@ -298,7 +312,7 @@ function parseCsv(text) {
 }
 function importCsv(text) {
   const table = parseCsv(text);
-  if (!table.length || table[0][0].trim() !== 'clip') throw new Error('not a labels.csv (header must start with "clip")');
+  if (!table.length || table[0][0].trim() !== 'clip') throw new Error('not a labels CSV (header must start with "clip")');
   const num = s => (s === undefined || s.trim() === '') ? null : Number(s);
   const incoming = table.slice(1).map(c => ({ clip: c[0], split: c[1] || 'tune', start: num(c[2]), end: num(c[3]), kind: c[4] || 'other', notes: c[5] || '' }));
   const names = new Set(incoming.map(r => r.clip));
@@ -307,27 +321,81 @@ function importCsv(text) {
   persist(); render();
   return names.size;
 }
+function unpackClipObj(clip, c) {
+  const split = c.split || 'tune';
+  splits[clip] = split;
+  if (c.fps && !info[clip]) info[clip] = { fps: c.fps, frames: c.frame_count ?? null, duration: c.duration_s ?? null, source: c.fps_source || 'loaded', vfr: !!c.variable_frame_rate, videoFile: c.video_file };
+  const out = [];
+  if (c.no_event) out.push({ clip, split, start: null, end: null, kind: c.no_event_kind || 'other', notes: c.notes || '' });
+  for (const ev of (c.events || [])) out.push({ clip, split, start: Number(ev.start_s), end: Number(ev.end_s ?? ev.start_s), kind: ev.kind || 'other', notes: ev.notes || '' });
+  return out;
+}
+function importJson(text, fallbackName = '') {
+  const obj = JSON.parse(text);
+  let incoming = [], names = new Set();
+  if (obj && typeof obj.clips === 'object') {
+    for (const [clip, c] of Object.entries(obj.clips)) { names.add(clip); incoming.push(...unpackClipObj(clip, c)); }
+  } else if (obj && (obj.clip || fallbackName)) {
+    const clip = obj.clip || fallbackName; names.add(clip); incoming.push(...unpackClipObj(clip, obj));
+  } else throw new Error('unrecognized label JSON format');
+  rows = rows.filter(r => !names.has(r.clip)).concat(incoming);
+  persist(); render();
+  return names.size;
+}
+/* export-end */
 
 /* ---------- saving into the repo's data/ folder ---------- */
-async function writeFile(name, text) {
-  const fh = await dir.getFileHandle(name, { create: true });
+async function writeFileIn(folder, name, text) {
+  const fh = await folder.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(text); await w.close();
 }
 let saving = Promise.resolve();
 function autosaveFiles() {
-  if (!dir || !rows.length) return;
+  if (!dir) return;
   saving = saving.then(async () => {
-    try { await writeFile('labels.csv', toCsv()); await writeFile('labels.json', toJson()); }
-    catch { dir = null; $('file-line').textContent = ''; toast('Lost access to the data folder, connect it again', true); }
+    try {
+      const sub = dir.name === 'labels' ? dir : await dir.getDirectoryHandle('labels', { create: true });
+      const activeClips = new Set(rows.map(r => r.clip));
+      for (const c of activeClips) {
+        await writeFileIn(sub, c + '.json', toClipJson(c));
+        await writeFileIn(sub, c + '.csv', toCsv(c));
+        savedClips.add(c);
+      }
+      for (const old of [...savedClips]) {
+        if (!activeClips.has(old)) {
+          try { await sub.removeEntry(old + '.json'); } catch { }
+          try { await sub.removeEntry(old + '.csv'); } catch { }
+          savedClips.delete(old);
+        }
+      }
+      if (dir.name !== 'labels') {
+        await writeFileIn(dir, 'labels.csv', toCsv());
+        await writeFileIn(dir, 'labels.json', toJson());
+      }
+    } catch { dir = null; $('file-line').textContent = ''; toast('Lost access to the data folder, connect it again', true); }
   });
 }
 async function connect() {
-  if (!window.showDirectoryPicker) { toast('Use Chrome or Edge to save into a folder, or use "Download both files"', true); return; }
+  if (!window.showDirectoryPicker) { toast('Use Chrome or Edge to connect a folder, or click Save <clip>.json', true); return; }
   try {
     dir = await showDirectoryPicker({ mode: 'readwrite' });
+    savedClips.clear();
     let loaded = 0;
-    try { const f = await (await dir.getFileHandle('labels.csv')).getFile(); const text = await f.text(); if (text.trim()) loaded = importCsv(text); } catch { }
-    $('file-line').textContent = 'Saving to folder: ' + dir.name + '/ (labels.csv + labels.json, after every change)';
+    try {
+      const sub = dir.name === 'labels' ? dir : await dir.getDirectoryHandle('labels');
+      for await (const [name, entry] of sub.entries()) {
+        if (entry.kind === 'file' && name.endsWith('.json')) {
+          const stem = name.replace(/\.json$/i, '');
+          loaded += importJson(await (await entry.getFile()).text(), stem);
+          savedClips.add(stem);
+        }
+      }
+    } catch { }
+    if (!loaded && dir.name !== 'labels') {
+      try { const f = await (await dir.getFileHandle('labels.csv')).getFile(); const text = await f.text(); if (text.trim()) loaded = importCsv(text); } catch { }
+    }
+    const where = dir.name === 'labels' ? 'labels/<clip>.json' : dir.name + '/labels/<clip>.json (+ ' + dir.name + '/labels.csv)';
+    $('file-line').textContent = 'Autosaving per video to: ' + where;
     toast(loaded ? 'Connected. Loaded labels for ' + loaded + ' clips' : 'Connected');
     if (rows.length) autosaveFiles();
   } catch (e) { if (e.name !== 'AbortError') toast(e.message, true); }
@@ -335,10 +403,20 @@ async function connect() {
 function download(name, text, type) {
   el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }).click();
 }
+function downloadCurClip() {
+  if (needClip()) return;
+  const c = clipOf();
+  if (!rows.some(r => r.clip === c)) { toast('Mark an event (L/O) or No event (E) for ' + c + ' first', true); return; }
+  download(c + '.json', toClipJson(c), 'application/json');
+  setTimeout(() => download(c + '.csv', toCsv(c), 'text/csv'), 250);
+  toast('Saved ' + c + '.json and ' + c + '.csv');
+}
 function downloadBoth() {
   if (!rows.length) { toast('Nothing to save yet', true); return; }
-  download('labels.csv', toCsv(), 'text/csv'); setTimeout(() => download('labels.json', toJson(), 'application/json'), 300);
-  toast('Downloaded labels.csv and labels.json. Move them into the data/ folder');
+  const names = [...new Set(rows.map(r => r.clip))];
+  names.forEach((c, k) => setTimeout(() => download(c + '.json', toClipJson(c), 'application/json'), k * 220));
+  setTimeout(() => download('labels.csv', toCsv(), 'text/csv'), names.length * 220 + 200);
+  toast('Downloaded ' + names.map(c => c + '.json').join(', ') + ' + labels.csv');
 }
 
 /* ---------- clips ---------- */
@@ -365,15 +443,15 @@ async function selectClip(i) {
     const idx = await indexVideo(c.file);
     if (idx) {
       tables[c.name] = idx.pts;
-      info[c.name] = { fps: idx.fps, frames: idx.count, duration: idx.duration, source: 'mp4-index', vfr: idx.vfr };
+      info[c.name] = { fps: idx.fps, frames: idx.count, duration: idx.duration, source: 'mp4-index', vfr: idx.vfr, videoFile: c.file.name };
       persist();
-    } else if (clipOf() === c.name) estimateFps(c.name);
+    } else if (clipOf() === c.name) estimateFps(c.name, c.file.name);
   }
   if (clipOf() === c.name) { showFps(); drawTimeline(); tick(); }
 }
 /* fallback for files we cannot index (e.g. WebM): measure from real frame callbacks */
-function estimateFps(name) {
-  info[name] = { fps: info[name]?.fps || 30, frames: null, duration: v.duration || null, source: 'estimated', vfr: false };
+function estimateFps(name, videoFile) {
+  info[name] = { fps: info[name]?.fps || 30, frames: null, duration: v.duration || null, source: 'estimated', vfr: false, videoFile };
   if (!('requestVideoFrameCallback' in v)) return;
   let last = null; const d = [];
   const cb = (_, m) => {
@@ -432,7 +510,10 @@ function step(n) {
 }
 
 /* ---------- rendering ---------- */
-function render() { renderClips(); renderRows(); drawTimeline(); }
+function render() {
+  $('downloadClipBtn').textContent = 'Save ' + (clipOf() || 'clip') + '.json';
+  renderClips(); renderRows(); drawTimeline();
+}
 function renderClips() {
   const done = new Set(rows.map(r => r.clip));
   const ul = $('clips'); ul.innerHTML = '';
@@ -500,12 +581,22 @@ $('pickFolder').onclick = () => $('folderIn').click();
 $('pickFiles').onclick = () => $('filesIn').click();
 $('folderIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 $('filesIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
-$('csvIn').onchange = async e => { try { toast('Loaded labels for ' + importCsv(await e.target.files[0].text()) + ' clips'); } catch (x) { toast(x.message, true); } e.target.value = ''; };
+$('csvIn').onchange = async e => {
+  try {
+    let total = 0;
+    for (const f of e.target.files) {
+      const text = await f.text(), stem = f.name.replace(/\.[^.]+$/, '');
+      total += /\.json$/i.test(f.name) ? importJson(text, stem) : importCsv(text);
+    }
+    toast('Loaded labels for ' + total + ' clip(s)');
+  } catch (x) { toast(x.message, true); }
+  e.target.value = '';
+};
 $('openCsv').onclick = () => $('csvIn').click();
 $('back').onclick = () => step(-1); $('fwd').onclick = () => step(1);
 $('startBtn').onclick = markStart; $('stopBtn').onclick = markStop; $('noEventBtn').onclick = noEvent;
 $('prevClip').onclick = () => selectClip(cur - 1); $('nextClip').onclick = () => selectClip(cur + 1);
-$('connectBtn').onclick = connect; $('downloadBtn').onclick = downloadBoth;
+$('connectBtn').onclick = connect; $('downloadClipBtn').onclick = downloadCurClip; $('downloadBtn').onclick = downloadBoth;
 $('copyBtn').onclick = () => navigator.clipboard.writeText(toCsv()).then(() => toast('CSV copied'), () => toast('Copy failed, use Download', true));
 
 const drop = $('drop');

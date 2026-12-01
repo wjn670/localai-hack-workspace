@@ -1,9 +1,10 @@
 """Draws the decision on the frame so the jury can read it by eye.
 
-Only confident emergency vehicles are drawn (red box, cyan lightbar). Suspects and
-ordinary vehicles stay invisible unless switched on in config (overlay.draw_suspect,
-overlay.draw_idle_tracks), so the screen never fills with noise. For testing, the EVD_OVERLAY
-environment variable switches them without editing config (see env_switches).
+Confident emergency vehicles get a red box and a cyan lightbar. At most one suspect (the
+strongest, from overlay.suspect_min_certainty up) gets an amber box, so the jury sees one
+vehicle go SUSPECT -> EMERGENCY. Ordinary vehicles stay invisible (overlay.draw_idle_tracks).
+For testing, the EVD_OVERLAY environment variable switches them without editing config
+(see env_switches).
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from typing import Deque, Dict, Tuple
 import cv2
 import numpy as np
 
-from ai.evd.types import NONE, SUSPECT, FrameResult, VehicleResult
+from ai.evd.types import NONE, FrameResult, VehicleResult
 
 RED = (40, 40, 230)  # BGR
 AMBER = (0, 170, 255)
@@ -44,7 +45,7 @@ def _box(frame, box, colour, thick: int) -> Tuple[int, int, int, int]:
 
 
 # Switches for testing, without editing config: EVD_OVERLAY="suspect=1,suspect_min=0.3,idle=0,lightbar=1"
-ENV_SWITCHES = {"suspect": "draw_suspect", "suspect_min": "suspect_min", "idle": "draw_idle_tracks",
+ENV_SWITCHES = {"suspect": "draw_suspect", "suspect_min": "suspect_min_certainty", "idle": "draw_idle_tracks",
                 "lightbar": "draw_lightbar"}
 
 
@@ -54,7 +55,7 @@ def env_switches(text: str) -> dict:
     for item in filter(None, (part.strip() for part in text.split(","))):
         name, _, value = item.partition("=")
         key = ENV_SWITCHES.get(name.strip())
-        if key == "suspect_min":
+        if key == "suspect_min_certainty":
             found[key] = float(value)
         elif key:
             found[key] = value.strip().lower() in ("1", "true", "yes", "on")
@@ -84,11 +85,17 @@ class Overlay:
             del self._pulse[gone]
 
         for v in res.candidates:
-            if v.state == NONE:
-                if self.cfg.get("draw_idle_tracks", False):
-                    _box(frame, v.box, GREY, thin)
-            elif (v.state == SUSPECT and self.cfg.get("draw_suspect", False)
-                  and v.confidence >= self.cfg.get("suspect_min", 0.0)):
+            if v.state == NONE and self.cfg.get("draw_idle_tracks", False):
+                _box(frame, v.box, GREY, thin)
+        # At most a few suspects, the strongest, and only above a certainty: the demo shows one
+        # vehicle going SUSPECT -> EMERGENCY instead of a screen full of amber boxes. A vehicle
+        # whose lamps already flash but whose certainty is still under the report threshold
+        # counts as a suspect too.
+        if self.cfg.get("draw_suspect", False):
+            floor = self.cfg.get("suspect_min_certainty", 0.3)
+            suspects = sorted((v for v in res.candidates if v.state != NONE and v.confidence >= floor),
+                              key=lambda v: -v.confidence)[:int(self.cfg.get("max_suspects", 1))]
+            for v in suspects:
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
             detail = "EMERGENCY %d%%" % round(v.confidence * 100)

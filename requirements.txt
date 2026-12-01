@@ -1,0 +1,5 @@
+# Runtime: everything ./run.sh and backend/run_dev.py need
+openvino>=2025.1
+opencv-python>=4.8
+numpy>=1.24
+pyyaml>=6.0

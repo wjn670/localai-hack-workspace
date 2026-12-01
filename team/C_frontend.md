@@ -10,6 +10,10 @@ the **screen we present from** (viewer). Everything runs on your Mac; you never 
   (slower on Mac, same format), or take them from the shared Drive after each sync.
 - Static HTML/JS (no build step needed). Videos must be H.264 to play in the browser.
 
+Real example outputs: `python ai/tools/make_synthetic.py --scene day --out data/synthetic/day.mp4` then
+`python backend/run_dev.py data/synthetic/day.mp4 --load-detections data/synthetic/day.gt.json`
+gives `outputs/day.mp4`, `day.jsonl`, `day.debug.jsonl` in the real format (needs `pip install -r requirements.txt`).
+
 ## Tasks in order (PLAN.md 0.3, 1.6, 1.7, 2.6, 2.7, 3.4)
 1. **Mock outputs** (`frontend/mock/`).
 2. **Labeling tool** (`frontend/labeler/index.html`): open a local MP4, play/pause, frame step, keys

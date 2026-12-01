@@ -12,6 +12,11 @@ DL Streamer + OpenVINO are a must, and only you can test them, so they come firs
 4. Check: `python -c "import openvino as ov; print(ov.Core().available_devices)"` shows CPU, GPU, NPU.
 5. Answer the open questions at the bottom of PLAN.md.
 
+## The backbone is on main
+`./run.sh clip.mp4` works now (OpenCV + OpenVINO). Your DL Streamer draft is ready to test:
+`backend/dlstreamer/pipeline.sh` + `gva_evd.py` (look for CHECK comments). Done when its JSONL matches
+`python backend/run_dev.py` on the same clip. Benchmark: `python ai/tools/benchmark.py` on the laptop.
+
 ## Then (PLAN.md 1.3, 1.4, 2.5, 2.6, 3.5)
 - Take over `backend/app` from the backbone: CLI, I/O, overlay, JSON writers. One bad frame never crashes.
 - `backend/dlstreamer/`: the real pipeline. `gvapython` maps each frame, calls `ai/evd` (same code as

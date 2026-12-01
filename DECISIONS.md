@@ -11,3 +11,7 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 12:30  A  Outputs: H.264 MP4 + exact spec JSONL + debug JSONL. Videos never in git (Drive).
 12:30  A  Backbone built once by Fable on main; routine tasks Sonnet, hard problems Opus/Fable.
 12:55  D  First 18 clips listed in data/clips.md (12 tune, 6 test), URLs found by agent, expected results to be confirmed by eye. Videos go to Drive only.
+13:40  A  Backbone on main: ai/evd (detector, tracker, flash, fusion, motion, pipeline), backend/app (video I/O, overlay, JSON), run_dev.py, DL Streamer draft, 17 tests.
+13:40  A  Flash = light above each grid cell's own steady level, counted on/off at 2-13 Hz. Steady paint, brake lights, jitter on coloured bodies don't count. Turn signals: amber + <2 Hz.
+13:40  A  Synthetic clips (ai/tools/make_synthetic.py) with known answer + replayed boxes = tests without data. Real clips still needed for tuning.
+13:40  A  OpenVINO yolo11n model committed (5 MB) so B and C can run without installing torch. Tagged model_type yolo_v11 for gvadetect.

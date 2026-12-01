@@ -1,0 +1,5 @@
+# Development: model export/training and tests (not needed to run the pipeline)
+-r requirements.txt
+ultralytics>=8.3   # YOLO export to OpenVINO, fine-tuning (pulls in torch)
+nncf>=2.10         # INT8 quantisation during export
+pytest>=7.0

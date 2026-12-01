@@ -24,7 +24,7 @@ Story and psychology for everyone: `team/STORY.md`.
 ## Gate 0: start (H0-H3), everyone in parallel
 | # | Task | Who | Status | Done when |
 |---|---|---|---|---|
-| 0.1 | Backbone: `ai/evd`, `backend/app`, `run_dev.py`, config, naive flash, spec+debug JSONL, overlay | A (Fable) | todo | `python backend/run_dev.py clip.mp4` writes H.264 MP4 + 2 JSONL files with line count = frame count |
+| 0.1 | Backbone: `ai/evd`, `backend/app`, `run_dev.py`, config, naive flash, spec+debug JSONL, overlay | A (Fable) | done | `python backend/run_dev.py clip.mp4` writes H.264 MP4 + 2 JSONL files with line count = frame count |
 | 0.2 | DL Streamer env on the Intel laptop (or WSL2 Docker first), check `gst-inspect-1.0 gvadetect gvapython` | B | todo | a sample DL Streamer pipeline runs on CPU and GPU |
 | 0.3 | Mock outputs (`frontend/mock/`) + labeling tool | C | todo | D can label a clip and save CSV rows |
 | 0.4 | 15-20 clips in Drive, listed in `data/clips.md` with expected result | D | doing (18 clips listed with URLs; still to do: download to Drive, confirm by eye, more traps) | list includes day, night, far, fisheye, blue-only, red/white, all traps |

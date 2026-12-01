@@ -2,6 +2,9 @@
 # Runs a command inside our DL Streamer container, with the GPU, the NPU and this repo (as /work).
 #
 #   bash backend/dlstreamer/docker.sh gst-inspect-1.0 gvadetect
+#
+# EVD_INPUT_DIR / EVD_OUTPUT_DIR (optional, absolute): extra folders seen as /input (read-only)
+# and /output, for videos outside the repo (run.sh uses them).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -15,4 +18,6 @@ exec $DOCKER run --rm \
   --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -e EVD_DEVICE -e EVD_OVERLAY \
   -v "$ROOT:/work" -w /work \
+  ${EVD_INPUT_DIR:+-v "$EVD_INPUT_DIR:/input:ro"} \
+  ${EVD_OUTPUT_DIR:+-v "$EVD_OUTPUT_DIR:/output"} \
   evd-dlstreamer "$@"

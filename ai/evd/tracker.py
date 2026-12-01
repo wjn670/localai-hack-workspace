@@ -21,6 +21,14 @@ def iou(a: Box, b: Box) -> float:
     return inter / max(area_a + area_b - inter, 1e-9)
 
 
+def overlap_of_smaller(a: Box, b: Box) -> float:
+    """Intersection divided by the smaller box's area (1 = one box lies inside the other)."""
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return ix * iy / max(small, 1e-9)
+
+
 def _center_distance(a: Box, b: Box) -> float:
     """Distance between centres, in units of the larger box's size."""
     acx, acy = (a[0] + a[2]) / 2, (a[1] + a[3]) / 2

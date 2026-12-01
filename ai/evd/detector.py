@@ -136,3 +136,13 @@ class Detector:
             result.append(Detection(tuple(float(v) for v in boxes[i]), float(scores[i]), cid,
                                     self.labels.get(cid, "vehicle")))
         return result
+
+
+def load_type_detector(cfg: dict):
+    """The emergency-vehicle model from config (detector.type_model), or None if the file is missing."""
+    from .config import resolve_path
+    dc = cfg["detector"]
+    path = resolve_path(dc.get("type_model") or "")
+    if not dc.get("type_model") or not path.is_file():
+        return None
+    return Detector(path, dc.get("type_device", "AUTO"), dc["type_conf"], dc["iou"], None)

@@ -67,6 +67,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--device", default=None, help="detector device: AUTO, CPU, GPU or NPU")
     ap.add_argument("--max-frames", type=int, default=0, help="stop after this many frames")
     ap.add_argument("--no-video", action="store_true", help="skip the annotated video (faster tuning)")
+    ap.add_argument("--no-type-model", action="store_true", help="switch off the emergency-vehicle model")
     ap.add_argument("--save-detections", default=None, help="write the detector's boxes to this JSON file")
     ap.add_argument("--load-detections", default=None,
                     help="replay boxes from a JSON file instead of running the detector")
@@ -92,7 +93,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         dc = cfg["detector"]
         detector = Detector(model_path, dc["device"], dc["conf"], dc["iou"], dc["class_ids"])
 
-    pipeline = Pipeline(cfg, detector)
+    from ai.evd.detector import load_type_detector
+    type_detector = None if args.no_type_model else load_type_detector(cfg)
+    pipeline = Pipeline(cfg, detector, type_detector)
     if replay is not None:
         pipeline.devices["detector"] = "replay"
     reader = VideoReader(str(video_path), cfg["runtime"]["fallback_fps"])
@@ -103,7 +106,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("The output video would overwrite the input. Choose another --out folder.", file=sys.stderr)
         return 2
     video = None if args.no_video else H264Writer(out_video, reader.width, reader.height, reader.fps)
-    overlay = Overlay(cfg)
+    overlay = Overlay(cfg, reader.fps)
 
     saved: List[Optional[list]] = []
     times: List[float] = []

@@ -20,6 +20,9 @@ CLAUDE.md
 # Team scripts
 /scripts/team-sync.sh
 /scripts/publish-clean.sh
+/backend/label.py
+/label.cmd
+/label.command
 
 # Rough work: anything in these folders stays private
 scratch/
@@ -50,6 +53,6 @@ node_modules/
 /team/
 /data/clips.md
 /frontend/mock/
-/backend/label.py
-/label.cmd
-/label.command
+
+# Test results from the Intel laptop (try.sh), read by eval/score.py --outputs results/dlstreamer
+/results/

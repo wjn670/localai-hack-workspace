@@ -52,6 +52,10 @@ class TrackFusion:
             self.certainty = min(self.certainty, target)
         return self.state, float(min(max(self.certainty, 0.0), 1.0))
 
+    def reset(self) -> None:
+        self.state, self.certainty = NONE, 0.0
+        self._last_confirm_t = self._last_suspect_t = -1e9
+
     def _enter(self, state: str, t: float) -> None:
         if state != self.state:
             self.state = state

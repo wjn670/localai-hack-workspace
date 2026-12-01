@@ -1,16 +1,21 @@
 """Draws the decision on the frame so the jury can read it by eye.
 
-Colours (shared with the viewer): CONFIRMED red, SUSPECT amber, lightbar cyan, idle grey.
+Confident emergency vehicles get a red box and a cyan lightbar. At most one suspect (the
+strongest, from overlay.suspect_min_certainty up) gets an amber box, so the jury sees one
+vehicle go SUSPECT -> EMERGENCY. Ordinary vehicles stay invisible (overlay.draw_idle_tracks).
+For testing, the EVD_OVERLAY environment variable switches these without editing config
+(see env_switches): e.g. EVD_OVERLAY="suspect=0" or "suspect_min=0.5,idle=1".
 """
 from __future__ import annotations
 
+import os
 from collections import deque
 from typing import Deque, Dict, Tuple
 
 import cv2
 import numpy as np
 
-from ai.evd.types import NONE, SUSPECT, FrameResult, VehicleResult
+from ai.evd.types import NONE, FrameResult, VehicleResult
 
 RED = (40, 40, 230)  # BGR
 AMBER = (0, 170, 255)
@@ -39,9 +44,32 @@ def _box(frame, box, colour, thick: int) -> Tuple[int, int, int, int]:
     return x1, y1, x2, y2
 
 
+# Switches for testing, without editing config: EVD_OVERLAY="suspect=1,suspect_min=0.3,idle=0,lightbar=1"
+ENV_SWITCHES = {"suspect": "draw_suspect", "suspect_min": "suspect_min", "idle": "draw_idle_tracks",
+                "lightbar": "draw_lightbar"}
+
+
+def env_switches(text: str) -> dict:
+    """EVD_OVERLAY text -> overlay config keys. `lightbar` also switches the pulse sparkline."""
+    found = {}
+    for item in filter(None, (part.strip() for part in text.split(","))):
+        name, _, value = item.partition("=")
+        key = ENV_SWITCHES.get(name.strip())
+        if key == "suspect_min":
+            found[key] = float(value)
+        elif key:
+            found[key] = value.strip().lower() in ("1", "true", "yes", "on")
+            if key == "draw_lightbar":
+                found["sparkline"] = found[key]
+    return found
+
+
 class Overlay:
-    def __init__(self, cfg: dict):
-        self.cfg = cfg.get("overlay", {})
+    def __init__(self, cfg: dict, video_fps: float = 0.0):
+        """`video_fps` is the clip's own frame rate, shown next to our processing speed."""
+        self.cfg = dict(cfg.get("overlay", {}))
+        self.cfg.update(env_switches(os.environ.get("EVD_OVERLAY", "")))
+        self.video_fps = video_fps
         self._pulse: Dict[int, Deque[float]] = {}
 
     def draw(self, frame: np.ndarray, res: FrameResult) -> np.ndarray:
@@ -57,13 +85,21 @@ class Overlay:
             del self._pulse[gone]
 
         for v in res.candidates:
-            if v.state == NONE:
-                if self.cfg.get("draw_idle_tracks", True):
-                    _box(frame, v.box, GREY, thin)
-            elif v.state == SUSPECT:
+            if v.state == NONE and self.cfg.get("draw_idle_tracks", False):
+                _box(frame, v.box, GREY, thin)
+        # At most a few suspects, the strongest, and only above a certainty: the demo shows one
+        # vehicle going SUSPECT -> EMERGENCY instead of a screen full of amber boxes. A vehicle
+        # whose lamps already flash but whose certainty is still under the report threshold
+        # counts as a suspect too. EVD_OVERLAY's suspect_min overrides the config value.
+        if self.cfg.get("draw_suspect", False):
+            floor = self.cfg.get("suspect_min", self.cfg.get("suspect_min_certainty", 0.3))
+            suspects = sorted((v for v in res.candidates if v.state != NONE and v.confidence >= floor),
+                              key=lambda v: -v.confidence)[:int(self.cfg.get("max_suspects", 1))]
+            for v in suspects:
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
-            detail = "EMERGENCY %d%%" % round(v.confidence * 100)
+            name = v.vehicle_type.upper().replace("FIRETRUCK", "FIRE TRUCK") if v.vehicle_type else "EMERGENCY"
+            detail = "%s %d%%" % (name, round(v.confidence * 100))
             if v.flash_hz > 0:
                 detail += " | %.1f Hz %s" % (v.flash_hz, "/".join(v.colors))
             if v.motion != "unknown":
@@ -77,23 +113,24 @@ class Overlay:
             _text(frame, "No active emergency vehicle", (int(16 * k), int(14 * k)), 0.7 * k, GREEN, DARK,
                   max(1, int(2 * k)))
 
-        fps_text = "FPS %.1f" % res.fps
+        fps_text = "processing %.0f FPS" % res.fps
         (fw, _), _ = cv2.getTextSize(fps_text, FONT, 0.95 * k, max(2, int(2 * k)))
         used = _text(frame, fps_text, (width - fw - int(40 * k), int(14 * k)), 0.95 * k, WHITE, DARK,
                      max(2, int(2 * k)))
-        device_text = " | ".join("%s: %s" % (name, dev) for name, dev in res.devices.items())
+        device_text = " | ".join(["video %.0f fps" % self.video_fps] if self.video_fps else []
+                                 + ["%s: %s" % (name, dev) for name, dev in res.devices.items()])
         (dw, _), _ = cv2.getTextSize(device_text, FONT, 0.5 * k, thin)
         _text(frame, device_text, (width - dw - int(40 * k), int(14 * k) + used + 2), 0.5 * k, GREY, DARK, thin)
 
         if self.cfg.get("sparkline", True):
-            focus = res.vehicles or [v for v in res.candidates if v.state == SUSPECT]
+            focus = res.vehicles
             if focus:
                 self._sparkline(frame, focus[0], k)
         return frame
 
     def _vehicle(self, frame, v: VehicleResult, colour, label: str, k: float, thick: int) -> None:
         x1, y1, x2, _ = _box(frame, v.box, colour, thick)
-        if v.lightbar_box is not None:
+        if v.lightbar_box is not None and self.cfg.get("draw_lightbar", True):
             lx1, ly1, _, _ = _box(frame, v.lightbar_box, CYAN, max(2, thick - 1))
             cv2.putText(frame, "LIGHTBAR", (lx1, max(ly1 - int(5 * k), int(12 * k))), FONT, 0.45 * k, CYAN,
                         max(1, int(k)), cv2.LINE_AA)

@@ -384,7 +384,10 @@ def main() -> int:
     share_link()  # ask in the terminal now, not in the middle of a download
     known = set().union(*SHARES.values(), POOL, locked(), *[clips for _, _, _, clips in later])
     marked = {clip for clip, _ in done}
-    fresh = sorted(c for c in share_clips() - known - marked if owner(c, set()) == who)
+    on_share = share_clips()
+    unmarked = on_share - known - marked
+    fresh = sorted(c for c in unmarked if owner(c, set()) == who)
+    print("share: %d videos, %d nobody has marked yet, %d of them for %s" % (len(on_share), len(unmarked), len(fresh), who))
     if args.list:
         for clip, logic, _, n in mine:
             print("%-5s %-34s round %d" % ("done" if (clip, logic) in done else "todo", clip, n))

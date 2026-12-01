@@ -141,4 +141,5 @@ lock:
   near_synced_div: 3.0    # near and in its rhythm (lit up by its beacon): evidence this many times slower
   near_div: 1.0           # near, own rhythm (a second ambulance in a convoy)
   far_div: 1.0            # anywhere else
+  mute_synced: true       # near, in its rhythm and dimmer: not reported at all while the lock lasts
 

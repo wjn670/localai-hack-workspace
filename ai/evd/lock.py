@@ -12,6 +12,8 @@ bursts (1.1 s). Once a vehicle has `lock.on_s` of weighted flash evidence it is 
     (the vehicle drove out);
   - vehicles near a locked one whose lamps flash in its rhythm (its beacon lighting them up) collect
     evidence `lock.near_synced_div` times slower; other vehicles `near_div` / `far_div`.
+  - with `lock.mute_synced`, such a vehicle (near, in the lock's rhythm, dimmer) is not reported at
+    all while the lock lasts.
 Never locks: a reflection (lamps in sync with a brighter vehicle) or a box wider than
 `fusion.max_box_width` (the dashcam's own bonnet). Penalties use the locks of the previous frame.
 Contract with the overlay and viewers: team/LOCK_PLAN.md.
@@ -19,7 +21,7 @@ Contract with the overlay and viewers: team/LOCK_PLAN.md.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 import numpy as np
 
@@ -37,7 +39,8 @@ class _Lock:
     dark_since: Optional[float] = None
     last_box: Optional[Box] = None
     conf: float = 0.0  # certainty shown while locked
-    signal: Optional[np.ndarray] = None  # last lamp signal, for the sync test of its neighbours
+    rhythm: Optional[Tuple[np.ndarray, np.ndarray]] = None  # last left/right light, for its neighbours
+    muted_until: float = -1e9  # lit up by a lock until then (stays quiet a moment after that lock ends)
 
 
 @dataclass
@@ -54,17 +57,34 @@ def _centre_distance(a: Box, b: Box) -> float:
     return float(np.hypot(dx, dy)) / max(b[2] - b[0], 1.0)
 
 
-def _synced(a: Optional[np.ndarray], b: Optional[np.ndarray], limit: float) -> bool:
-    """Same test as Pipeline._sync_features: the two lamp signals rise and fall together."""
+def rhythm(flash: FlashFeatures) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    """Light of the lamp group's left and right half over the window (FlashFeatures.series). A
+    beacon taking turns left/right keeps one side lit all the time, so the whole group's maximum
+    (lamp_signal) is nearly flat; the two halves keep the rhythm."""
+    s = flash.series
+    if not s or "lamp_left" not in s or len(s["lamp_left"]) < 8:
+        return None
+    return np.asarray(s["lamp_left"], np.float64), np.asarray(s["lamp_right"], np.float64)
+
+
+def _corr(x: np.ndarray, y: np.ndarray) -> float:
+    if x.std() <= 1e-9 or y.std() <= 1e-9:
+        return 0.0
+    return float(np.corrcoef(x, y)[0, 1])
+
+
+def synced(a, b, limit: float) -> bool:
+    """The two vehicles' lights rise and fall together: left/right as they are, or mirrored (a
+    reflection on the side of a car swaps them)."""
     if a is None or b is None:
         return False
-    n = min(a.size, b.size)
+    n = min(a[0].size, b[0].size)
     if n < 8:
         return False
-    x, y = a[-n:], b[-n:]
-    if x.std() <= 1e-9 or y.std() <= 1e-9:
-        return False
-    return float(np.corrcoef(x, y)[0, 1]) > limit
+    x = np.concatenate([a[0][-n:], a[1][-n:]])
+    same = np.concatenate([b[0][-n:], b[1][-n:]])
+    mirrored = np.concatenate([b[1][-n:], b[0][-n:]])
+    return max(_corr(x, same), _corr(x, mirrored)) > limit
 
 
 class LockManager:
@@ -75,19 +95,20 @@ class LockManager:
         self._ghosts: List[_Ghost] = []
         self._prev: Dict[int, _Lock] = {}  # locks of the previous frame (penalties)
 
-    def divisors(self, vehicles: List[VehicleResult], signals: Dict[int, Optional[np.ndarray]]) -> Dict[int, float]:
+    def divisors(self, vehicles: List[VehicleResult], flashes: Dict[int, FlashFeatures]) -> Dict[int, float]:
         """How much slower each vehicle collects evidence because of the locks of the previous frame."""
         c, out = self.c, {}
         if not self._prev:
             return out
+        rhythms = {tid: rhythm(f) for tid, f in flashes.items()}
         for v in vehicles:
             div = 1.0
             for tid, lk in self._prev.items():
                 if tid == v.track_id or lk.last_box is None:
                     continue
                 if _centre_distance(v.box, lk.last_box) <= c["near_widths"]:
-                    lock_signal = signals.get(tid) if signals.get(tid) is not None else lk.signal
-                    near = c["near_synced_div"] if _synced(signals.get(v.track_id), lock_signal, c["sync_corr"]) \
+                    lock_rhythm = rhythms.get(tid) or lk.rhythm
+                    near = c["near_synced_div"] if synced(rhythms.get(v.track_id), lock_rhythm, c["sync_corr"]) \
                         else c["near_div"]
                     div = max(div, near)
                 else:
@@ -118,6 +139,9 @@ class LockManager:
                     self._ghosts.append(_Ghost(lk, lk.last_box, t + c["ghost_s"]))
         self._ghosts = [g for g in self._ghosts if g.expire_t >= t]
 
+        rhythms = {tid: rhythm(f) for tid, f in flashes.items()}
+        brightness = {tid: float(f.lamp_signal.max()) if f.lamp_signal is not None else 0.0
+                      for tid, f in flashes.items()}
         for v in list(result.vehicles) + list(result.candidates):
             flash = flashes.get(v.track_id)
             if flash is None:  # not analysed this frame (too many vehicles)
@@ -127,8 +151,20 @@ class LockManager:
                 lk = self._take_over(v.box) or _Lock()
                 self._locks[v.track_id] = lk
             visible = seen_ago.get(v.track_id, 1e9) <= c["unseen_s"]
+            # A reflection: in the rhythm of a brighter flashing vehicle (its beacon lights this one up).
+            reflection = (int(v.lf.get("synced_with", 0) or 0) > 0 and v.lf.get("brightest_of_synced") is False) or any(
+                other != v.track_id and brightness[other] > brightness[v.track_id]
+                and synced(rhythms[v.track_id], r, c["sync_corr"])
+                for other, r in rhythms.items() if other in brightness and v.track_id in brightness)
+            # Lit up by a lock of the previous frame: near it, dimmer, in its rhythm.
+            lit_by_lock = not lk.locked and any(
+                tid != v.track_id and other.last_box is not None
+                and _centre_distance(v.box, other.last_box) <= c["near_widths"]
+                and brightness.get(v.track_id, 0.0) <= brightness.get(tid, 1e9)
+                and synced(rhythms.get(v.track_id), rhythms.get(tid) or other.rhythm, c["sync_corr"])
+                for tid, other in self._prev.items())
             evidence = visible and (v.track_id in passed or flash.flashing)
-            if evidence:
+            if evidence and not (lk.locked is False and (reflection or lit_by_lock)):
                 weight = evidence_weight(fc, v.lf, v.colors)
                 if v.lf.get("area", 0.0) >= fc["evidence_big_lamp_area"]:
                     weight = max(weight, c["big_lamp_weight"])
@@ -141,7 +177,6 @@ class LockManager:
                 lk.conf = max(lk.conf, v.confidence)
             elif not lk.locked:
                 lk.level = max(lk.level - fc["evidence_drain"] * dt, 0.0)
-            reflection = int(v.lf.get("synced_with", 0) or 0) > 0 and v.lf.get("brightest_of_synced") is False
             too_wide = v.box[2] - v.box[0] > fc.get("max_box_width", 9) * width
             if not lk.locked and lk.level >= c["on_s"] and not reflection and not too_wide:
                 lk.locked, lk.dark_since = True, None
@@ -154,10 +189,17 @@ class LockManager:
                         (lk.dark_since is not None and t - lk.dark_since >= c["dark_s"]):
                     self._locks[v.track_id] = lk = _Lock()
             lk.last_box = v.box
-            if flash.lamp_signal is not None:
-                lk.signal = flash.lamp_signal
+            if rhythms.get(v.track_id) is not None:
+                lk.rhythm = rhythms[v.track_id]
 
-            # Reporting: only what the tracker really sees; a visible locked vehicle always.
+            # Reporting: only what the tracker really sees; a visible locked vehicle always; a dimmer
+            # vehicle next to a lock, flashing in its rhythm, never (`lock.mute_synced`).
+            if lit_by_lock:
+                lk.muted_until = t + c["dark_s"]
+            if not lk.locked and t <= lk.muted_until and c.get("mute_synced", False) and v in result.vehicles:
+                result.vehicles.remove(v)
+                result.candidates.append(v)
+                v.reason = "lit up by the locked emergency vehicle beside it (flashes in its rhythm)"
             if not visible:
                 if v in result.vehicles:
                     result.vehicles.remove(v)

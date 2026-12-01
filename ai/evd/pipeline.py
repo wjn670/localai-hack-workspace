@@ -241,12 +241,12 @@ class Pipeline:
         self._sync_features(result, signals)
         self._resolve_shared_lamps(result)
         passed = {v.track_id for v in result.vehicles}  # through the report gate this frame
-        divs = self.lock.divisors(result.vehicles + result.candidates, signals) if self.lock is not None else {}
+        flashes = {tid: self._states[tid].last for tid in signals}  # analysed in this frame
+        divs = self.lock.divisors(result.vehicles + result.candidates, flashes) if self.lock is not None else {}
         if cfg["fusion"].get("evidence_counter", False):
             self._apply_evidence(result, dt, divs)
         if self.lock is not None:
             seen_ago = {tr.id: t - tr.last_seen_t for tr in tracks}
-            flashes = {tid: self._states[tid].last for tid in signals}  # analysed in this frame
             self.lock.update(result, alive, seen_ago, flashes, passed, divs, dt)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)

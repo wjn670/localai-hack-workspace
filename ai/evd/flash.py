@@ -68,8 +68,8 @@ class FlashFeatures:
     series: Dict[str, np.ndarray] = field(default_factory=dict)  # t, red, blue, left, right
     lf: Dict[str, object] = field(default_factory=dict)  # light features of the lamp group (see _features)
     lamp_signal: Optional[np.ndarray] = None  # light of the lamp group over the window (for cross-vehicle sync)
-    # A bright red/blue lamp that goes dark between flashes (not steady paint) was on within the
-    # last `lit_recent_s`. None = not judged yet (too little history, vehicle too small). Read by
+    # A red/blue cell that flashes like a lamp (not steady paint) was on within the last
+    # `lit_recent_s`. None = not judged yet (too little history, vehicle too small). Read by
     # the vehicle lock to notice that the lights were switched off.
     lit: Optional[bool] = None
 
@@ -411,14 +411,15 @@ class FlashAnalyzer:
         cells.started &= valid
 
         candidates = cells.flashing | cells.started
+        # Lights still on: a cell that flashes like a lamp was lit within the last moment. Only those
+        # cells count: a steady coloured stripe sliding across the grid as the box moves is no lamp.
+        just_now = emergency[ts >= ts[-1] - c["lit_recent_s"]].max(axis=0)
+        f.lit = bool((candidates & (just_now >= c["on_level"] * cells.peak)).any())
         strength = np.where(candidates, np.minimum(cells.peak / c["peak_full"], 1.0) * cells.depth, 0.0)
         f.cells = strength
         half = self.grid_w // 2
         f.series = {"t": ts, "red": red_x.max(axis=(1, 2)), "blue": blue_x.max(axis=(1, 2)),
                     "left": emergency[:, :, :half].max(axis=(1, 2)), "right": emergency[:, :, half:].max(axis=(1, 2))}
-        lamps = (cells.peak >= c["peak_min"]) & (cells.depth >= c["depth_min"])
-        just_now = emergency[ts >= ts[-1] - c["lit_recent_s"]].max(axis=0)
-        f.lit = bool((lamps & (just_now >= c["on_level"] * cells.peak)).any())
 
         # Turn signals, hazards, work beacons: amber lamps flashing, brighter than any red/blue lamp.
         amber_peak = float(np.where(amber_cells.flashing | amber_cells.started, amber_cells.peak, 0.0).max())
@@ -522,6 +523,14 @@ class FlashAnalyzer:
             f.lf["shift"] = round(self._shift_px, 2)  # last frame's wobble, frame pixels
             f.lf["wobble"] = round(float(np.mean(self._wobble)), 3)  # mean over the window, grid cells
         f.lamp_signal = emergency[:, group].max(axis=1)
+        # The lamp group's left and right half separately: a beacon taking turns keeps one side lit
+        # all the time, so only the two halves show its rhythm (vehicle lock: who flashes in sync).
+        left = group.copy()
+        left[:, half:] = False
+        right = group & ~left
+        n = emergency.shape[0]
+        f.series["lamp_left"] = emergency[:, left].max(axis=1) if left.any() else np.zeros(n)
+        f.series["lamp_right"] = emergency[:, right].max(axis=1) if right.any() else np.zeros(n)
 
         colours = "/".join(f.colors) or "light"
         if f.flashing:

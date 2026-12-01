@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -116,12 +117,17 @@ def video(clip: str) -> Path:
     base, token = link.split("/s/", 1)
     token = token.split("/")[0].split("?")[0].split("#")[0]
     request = urllib.request.Request("%s/public.php/webdav/clips/%s.mp4" % (base, clip), headers={
-        "Authorization": "Basic " + base64.b64encode((token + ":").encode()).decode()})
+        "Authorization": "Basic " + base64.b64encode((token + ":").encode()).decode(),
+        "User-Agent": "evd-label"})  # the share's server refuses Python's default name (403)
     print("downloading %s.mp4 ..." % clip, flush=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(".part")
-    with urllib.request.urlopen(request, timeout=60) as source, part.open("wb") as target:
-        shutil.copyfileobj(source, target)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as source, part.open("wb") as target:
+            shutil.copyfileobj(source, target)
+    except urllib.error.URLError as error:
+        raise RuntimeError("cannot download %s.mp4 (%s). Check the internet and the link: it is the "
+                           "EVD_CLIPS_SHARE line in the .env file here." % (clip, error)) from error
     part.replace(path)
     return path
 
@@ -228,5 +234,7 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except RuntimeError as error:
+        sys.exit(str(error))
     except KeyboardInterrupt:
         print("\nstopped; run the same command to continue")

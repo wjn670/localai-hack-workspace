@@ -13,3 +13,7 @@ Examples:
 11:01  B  [wow]  Overlay must be obvious: big ALERT banner, different colours for vehicle and lightbar box, FPS + device in the corner
 11:01  B  [number]  Show our own F1 / FPR / TTAL on our clips and an FPS table for CPU vs GPU vs NPU
 11:01  B  [avoid]  Don't go on stage without a recorded backup demo video
+12:30  A  [wow]  Core line: "A parked ambulance is not an emergency, a flashing one is. The difference is in time, not in a picture." See team/STORY.md
+12:30  A  [wow]  Show SUSPECT -> CONFIRMED with certainty bar, flash Hz, lightbar box, motion (approaching / stationary / receding)
+12:30  A  [feature]  Trap gallery: billboard, turn signal, brake lights, traffic lights, lights off = no alert
+12:30  A  [avoid]  Never quote numbers from clips we tuned on, never invent statistics

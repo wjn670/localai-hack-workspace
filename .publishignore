@@ -45,3 +45,8 @@ node_modules/
 /scripts/team-sync.cmd
 /scripts/publish-clean.cmd
 /.gitattributes
+
+# Team briefs and data labels (internal)
+/team/
+/data/clips.md
+/frontend/mock/

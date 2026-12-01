@@ -1,78 +1,129 @@
-# SPEC: Edge AI Challenge, Emergency Vehicle Detection
+# SPEC: Edge AI Challenge, Real-Time Emergency Vehicle Detection
 
-**DRAFT, not final: the team can still add and change things.**
-Changes after kickoff only when A and B agree. Tasks and ideas live in PLAN.md.
+Agreed by A and B. Changes only after A and B agree. Tasks live in PLAN.md, roles in `team/`.
 
-## Task
-Input: a dashcam MP4. For **every frame** we answer: *"Is an active emergency vehicle present, and where is it?"*
-Output: an **annotated video with pipeline FPS** + **per-frame JSON**.
-Inference runs **locally on Intel CPU / iGPU / NPU**. No cloud.
+## 1. Task (from the brief + the jury's spoken notes)
+- **Input:** path to an unknown dashcam **MP4, ~40 s**. Resolution, FPS, day/night, audio: unknown.
+- **Question for every frame:** "Is an **active** (flashing) emergency vehicle present, and where is it?"
+- **Output:** annotated video (boxes + **pipeline FPS as a number in a corner**) + per-frame JSON.
+- **Hardware at judging:** Intel **Core Ultra Series 1** laptop, **Ubuntu**, CPU (slow) + **iGPU** + **NPU**.
+  Inference 100% local. We develop on Mac and Windows, it must run on that laptop.
+- **DL Streamer + OpenVINO: a must for us** (bonus 5). **`lightbar_box_2d`: a must** (stretch goal, 15).
+- **Real-time is the target:** a 15 FPS video should process at ≥15 FPS. Faster alert = better.
+- **Use case (pitch):** give approaching emergency vehicles a green wave at traffic lights. Local = no
+  compute cost, privacy, works offline. Sound is optional, never required.
 
-## Output contract (keep field names exact)
+## 2. Output contract (field names exact)
+`outputs/<clip>.jsonl`: one JSON object per frame, in frame order, **also for empty frames**:
 ```json
-{
-  "emergency_active": true,
-  "vehicles": [
-    { "confidence": 0.87, "box_2d": [x_min, y_min, x_max, y_max],
-      "lightbar_box_2d": [x_min, y_min, x_max, y_max] }
-  ]
-}
+{"emergency_active": true,
+ "vehicles": [{"confidence": 0.87, "box_2d": [x_min, y_min, x_max, y_max],
+               "lightbar_box_2d": [x_min, y_min, x_max, y_max]}]}
 ```
-- `emergency_active` is true **only with active, flashing lights**. A parked ambulance with its lights off means false.
-- `vehicles` is empty when `emergency_active` is false.
-- Boxes in pixels, confidence 0-1. `lightbar_box_2d` is the stretch goal.
+- `emergency_active` true **only with active, flashing lights**. Lights off or parked dark = false.
+- `vehicles` empty when `emergency_active` is false. Integer pixels in **original frame coordinates**.
 
-## Requirements
-- **Exactly one JSON line per frame**, including frames with nothing detected.
-- Boxes in **original frame pixels** (watch out for resize/letterbox in the detector).
-- FPS on screen = **whole pipeline** (decode to encode), not just the model.
-- The app takes the **path to the MP4** as an argument. No hardcoded paths.
+`outputs/<clip>.debug.jsonl` (ours, explains every decision; feeds the viewer and eval):
+```json
+{"frame": 42, "t": 1.40, "fps": 31.2, "devices": {"detector": "GPU", "classifier": "NPU"},
+ "emergency_active": true,
+ "vehicles": [{"track_id": 3, "confidence": 0.87, "box_2d": [...], "lightbar_box_2d": [...],
+               "state": "CONFIRMED", "certainty": 0.82, "flash_hz": 4.1, "colors": ["blue","red"],
+               "motion": "approaching", "source": "detector+flash"}],
+ "candidates": [{"track_id": 7, "state": "SUSPECT", "certainty": 0.31, "reason": "1 flash, no cycle yet"}]}
+```
+`outputs/<clip>.mp4`: **H.264** (browsers can't play OpenCV's default `mp4v`).
 
-## Judging criteria (100 pts)
-| Criterion | Pts | What it means for us |
+## 3. Judging
+| Criterion | Pts | For us |
 |---|---|---|
-| Innovation & creativity | **35** | Biggest chunk. A plain YOLO won't cut it; we need our own algorithm. |
-| KPIs on the jury video | 25 | Judged **by eye**, so a clear visualisation matters a lot. |
-| Bonuses | 20 | `lightbar_box_2d` = 15, DL Streamer + OpenVINO = 5. Go for all of it. |
-| Quality & robustness | 10 | No crashes, no flickering output, clean code. |
-| Teamwork & presentation | 10 | Numbers, charts, a smooth demo. |
+| Innovation & creativity | **35** | Our own temporal "pulse" algorithm, two fused paths, states, motion. |
+| KPIs on the jury video | 25 | Judged **by eye**: the overlay must make every decision obvious. |
+| Bonuses | 20 | `lightbar_box_2d` 15 + DL Streamer/OpenVINO 5. Both are musts. |
+| Quality & robustness | 10 | No crash, no flicker, any FPS/resolution, clean code. |
+| Teamwork & presentation | 10 | Story, trap gallery, honest numbers on held-out clips. |
 
-KPIs: **TTAL** (first visible flash to alert, minimize), **FPS** (maximize), **F1** (maximize),
-**false positive rate** on normal car lights (minimize).
+KPIs: **TTAL** (first visible flash to `emergency_active: true`, min), **FPS** (max), **F1** (max),
+**FPR** on non-emergency lights (min).
 
-## Key insight
-**"Flashing" is a temporal property, not a single-frame one.** A detector can say "this is an ambulance"
-but not "its lights are on". So the core of our solution is **analysing light intensity over time**,
-and the neural net only tells us where to look.
+## 4. Key insight: "the pulse, not the picture"
+A single frame shows an ambulance; only **time** shows its lights are flashing. The network says
+**where to look**; our signal analysis decides **whether it is an emergency**. That gives innovation
+points, low FPR (brake lights, billboards and parked ambulances don't pulse at 1-8 Hz in red/blue), and
+`lightbar_box_2d` for free (the pixels that pulse = the lightbar).
 
-That one module gives us:
-- the innovation points (our own algorithm),
-- low FPR (a parked ambulance or brake lights don't blink periodically),
-- `lightbar_box_2d` for free (the pixels that blink = the lightbar), i.e. +15 pts.
-
-## Pipeline
+## 5. Architecture: two paths, fused per track (approach C)
 ```
-MP4 -> decode -> vehicle detector (YOLO, OpenVINO INT8, GPU/NPU)
-    -> tracker (IDs across frames)
-    -> flash analysis per tracked vehicle   <- our module
-    -> decision (fusion + hysteresis)
-    -> annotated video (boxes, lightbar, ALERT, FPS) + JSON per frame
+MP4 -> decode (VA-API on iGPU)
+    -> Path 1 vehicle-first: YOLO (OpenVINO INT8, iGPU) -> tracker -> flash analysis in each track's ROI
+    -> Path 2 flash-first (Gate 2): pulse map of the whole frame -> blinking red/blue/white blobs
+    -> fusion per track: certainty, state machine, motion
+    -> overlay (boxes, lightbar, state, certainty, FPS + devices) -> H.264 MP4
+    -> spec JSONL + debug JSONL
+Optional: NPU classifier "lights active?" per track crop; siren audio score. Both only add evidence.
 ```
+Device plan: decode + detector on **iGPU**, classifier on **NPU**, our numpy logic on **CPU**.
+Detector runs every N frames when nothing is suspected, every frame once something is.
 
-### Flash analysis (per tracked vehicle)
-1. ROI = upper part of the vehicle box (start with the top 50%, tune later).
-2. Masks of bright, saturated **red** and **blue** pixels (HSV) + bright **white** strobes.
-3. Use the **difference vs a running mean** instead of raw brightness, which works better in daylight.
-4. Ring buffer ~0.5-1 s of per-colour intensity.
-5. Periodicity score: FFT / autocorrelation peak in **~1-8 Hz**, count of on/off transitions, **red/blue alternation**.
-6. Bounding box of the pixels that actually blink = `lightbar_box_2d`.
+### Flash analysis (per track, path 1)
+1. ROI: upper part of the vehicle box (start top 50%), tracked with the box, so ego motion cancels out.
+2. Masks: bright + saturated **red**, **blue**, and bright **white** strobes (HSV). Poland = blue only,
+   North America = red/white/blue: handle all.
+3. Signal = ROI colour energy **minus a running mean**, divided by the **global frame brightness**
+   (exposure changes, tunnels, sun don't look like flashes).
+4. Ring buffer of ~1 s using **real timestamps** (video FPS unknown; never assume 30).
+5. Score: on/off transitions, dominant frequency 1-8 Hz (FFT/autocorrelation), red/blue or left/right
+   alternation.
+6. `lightbar_box_2d` = bounding box of pixels whose intensity actually pulses.
 
-### Decision
-- `confidence` = fusion of the vehicle class score and the flash score.
-- **Hysteresis**: fast ON (good TTAL), slower OFF, so the alert doesn't flicker.
-- Two levels: an early **pre-alert** after 1-2 strong flashes, then **confirmed** after ~2 cycles.
-- The trade-off: a longer window means fewer false alarms but a slower alert. Tune it on our clips.
+### Flash-first (path 2)
+Per-pixel temporal difference at low resolution -> blobs that pulse in red/blue/white at 1-8 Hz for
+≥2 cycles. Inside a vehicle box: strong evidence. Without a box: stricter rules, vehicle box
+estimated by extending the lightbar box down. Catches night and far-away vehicles before YOLO does.
 
-## Non-goals (we will NOT build)
-- Cloud inference
-- Anything slow (VLM, big models) on the critical path
+### Rejection rules (false positives the jury named)
+| Trap | Rule |
+|---|---|
+| Turn signals / hazards | amber, ~1-2 Hz, low corners of a car, both sides in sync -> reject |
+| Brake lights, traffic lights | steady red, no pulse -> reject |
+| Red/blue billboards, ads | static in the scene, not on a tracked vehicle, wrong temporal pattern |
+| Reflections, glare | must persist on the same track and pass the frequency check |
+| Ambulance with lights off | detected vehicle, no pulse -> `emergency_active` false |
+| Low quality, fisheye | augmentation in training, temporal smoothing, generous ROI |
+
+### Fusion, states, motion
+- States per track: `NONE -> SUSPECT` (first strong flash) `-> CONFIRMED` (≥2 cycles) `-> HOLD` (lights
+  briefly lost, keep ~0.7 s) `-> NONE`. `emergency_active` = any track CONFIRMED (or SUSPECT with very
+  high certainty: tune for TTAL vs FPR).
+- `confidence` / `certainty` = fusion of detector score, flash score, cycle count, path agreement.
+- Motion from box area and position trend: `approaching` / `stationary` / `receding` (relative to us).
+  Gate 3: compare with background motion to tell "ambulance stopped while we drive".
+
+## 6. Training strategy
+- We do **not** train on videos. The detector learns from **images** (Roboflow emergency vehicle /
+  lightbar sets + frames from our clips at 1-2 fps, auto-labelled then corrected). Augment fisheye,
+  blur, compression, night.
+- The flash logic is **designed, not trained**: ~10 thresholds in `config/default.yaml`, tuned on clips.
+- Clips split by D in `data/labels.csv`: **tune** (~12) vs **test** (~6, locked). Pitch numbers come
+  only from the test split.
+- Training may use cloud/Colab; **inference never** does.
+
+## 7. Code layout and lanes
+| Path | Owner | What |
+|---|---|---|
+| `ai/evd/` | A | types, detector wrapper, tracker, flash, flashmap, fusion, motion |
+| `ai/models/`, `ai/train/` | A | OpenVINO models (big files gitignored), training notebooks/scripts |
+| `config/default.yaml` | A | every threshold, one place |
+| `backend/app/` | B | CLI, video I/O, overlay, JSON writers |
+| `backend/run_dev.py` | B | OpenCV + OpenVINO runner (Mac/Windows/Ubuntu) |
+| `backend/dlstreamer/` | B | `pipeline.sh` + `gva_evd.py` (gvapython bridge calling `ai/evd`) |
+| `run.sh` | B | `./run.sh <video.mp4>` on the Intel laptop |
+| `eval/` | C | `score.py`: F1, FPR, TTAL per clip from `data/labels.csv` |
+| `frontend/` | C | labeling tool, demo viewer, results page (static HTML/JS) |
+| `data/labels.csv`, `data/clips.md` | D | clip list + labels. Video files stay in the shared Drive, never git |
+| `pitch/` | D | story, slides, script |
+
+`ai/evd` has no OpenCV GUI or file I/O, so both runners (dev and DL Streamer) share it unchanged.
+
+## 8. Non-goals
+Cloud inference. Anything slow (VLM, big models) on the critical path. Training end-to-end on video.

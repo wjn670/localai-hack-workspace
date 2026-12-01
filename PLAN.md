@@ -1,80 +1,81 @@
 # PLAN
 
-**DRAFT, not final: add tasks, owners and ideas. Task split and estimates are a first proposal.**
-Status: todo / doing / done / cut. Each task 15-30 min, with a "done when" check.
-Agents update the status line at the end of every task. Task description and output contract: SPEC.md.
+Status: todo / doing / done / cut. Tasks of 15-60 min, each with a "done when" check.
+Agents update the status at the end of every task. Contract: SPEC.md. Roles and context: `team/`.
+Hours are from the start of the hackathon (assumes ~24 h; adjust when we know the deadline).
 
-## Team split (proposal; lanes and branches in AGENTS.md are unchanged for now)
-| Who | Area |
-|---|---|
-| Kacper | Integration: pipeline, CLI, video/JSON output, DL Streamer |
-| ? | Detector: model choice, OpenVINO export, INT8, FPS benchmark per device |
-| ? | Flash analysis + decision logic (the innovation core) |
-| ? | Data: clips (incl. hard negatives), labels, eval script, presentation |
+## Team
+| Who | Role | Machine | Brief |
+|---|---|---|---|
+| A (Wiktor) | AI: detector, flash analysis, fusion | Mac | `team/A_ai.md` |
+| B (Kacper) | App lead: pipeline, DL Streamer, Intel laptop, merges + jury repo | Windows + Intel laptop | `team/B_app.md` |
+| C | Data tools, eval, demo viewer | Mac, Gemini/Antigravity | `team/C_frontend.md` |
+| D | Clips, labels, "jury eye", pitch | Gemini/Antigravity, no code | `team/D_pitch.md` |
+Story and psychology for everyone: `team/STORY.md`.
 
-Stand-up every 2-3 h: what works, what's blocked, what's next.
+## Rhythm
+- Sync every ~2 h: B merges lanes into main, runs `./run.sh` on a test clip, publishes to the jury repo;
+  outputs go to the shared Drive; D reviews them by eye and writes findings here.
+- After each merge: 15 min Intel-laptop slot for A (FPS per device).
+- Feature freeze at **H-4**, demo freeze at **H-2** (`git tag demo`, backup video recorded).
+- Sleep in shifts: C/D keep labeling and checking while A or B rests.
+- Model use: backbone by Fable/Opus once; routine tasks Sonnet; hard bugs Opus/Fable.
 
-## Gate 1: MVP end-to-end (pure Python + OpenCV + OpenVINO). Ugly is fine. TOP PRIORITY
-| # | Task | Area | Status | Done when |
+## Gate 0: start (H0-H3), everyone in parallel
+| # | Task | Who | Status | Done when |
 |---|---|---|---|---|
-| 1 | CLI reads the MP4 path, writes video with FPS + one JSON line per frame | integration | todo | line count equals frame count |
-| 2 | Vehicle detector through OpenVINO | detector | todo | boxes in original pixels on a sample frame |
-| 3 | Naive flash check | flash | todo | flags a clip with flashing lights |
-| 4 | Collect clips, incl. hard negatives and daytime | data | todo | clips listed with expected result |
+| 0.1 | Backbone: `ai/evd`, `backend/app`, `run_dev.py`, config, naive flash, spec+debug JSONL, overlay | A (Fable) | todo | `python backend/run_dev.py clip.mp4` writes H.264 MP4 + 2 JSONL files with line count = frame count |
+| 0.2 | DL Streamer env on the Intel laptop (or WSL2 Docker first), check `gst-inspect-1.0 gvadetect gvapython` | B | todo | a sample DL Streamer pipeline runs on CPU and GPU |
+| 0.3 | Mock outputs (`frontend/mock/`) + labeling tool | C | todo | D can label a clip and save CSV rows |
+| 0.4 | 15-20 clips in Drive, listed in `data/clips.md` with expected result | D | todo | list includes day, night, far, fisheye, blue-only, red/white, all traps |
+| 0.5 | Answer the open questions below | B | todo | all checked |
 
-## Gate 2: quality and numbers, then feature freeze (~4 h before the deadline)
-| # | Task | Area | Status | Done when |
+## Gate 1: MVP end-to-end on the Intel laptop (H3-H8), TOP PRIORITY
+| # | Task | Who | Status | Done when |
 |---|---|---|---|---|
-| 5 | Tracker with IDs across frames | integration | todo | same vehicle keeps its ID |
-| 6 | Proper flash analysis + `lightbar_box_2d` + hysteresis | flash | todo | no flicker, lightbar box drawn |
-| 7 | Hand labels (start/end frame of each alert) + evaluation script | data | todo | prints F1, FPR, TTAL |
-| 8 | Tune thresholds on those numbers (all thresholds in one config file) | flash | todo | before/after numbers noted |
-| 9 | INT8, best device, async inference, detect every N frames | detector | todo | FPS table CPU / GPU / NPU |
-| 10 | DL Streamer pipeline, our logic via `gvapython` (bonus) | integration | todo | same JSON from the DL Streamer run |
+| 1.1 | YOLO through OpenVINO on iGPU (COCO vehicles first), boxes in original pixels | A | todo | boxes correct on a fisheye frame |
+| 1.2 | Flash analysis v1 per track + `lightbar_box_2d` + hysteresis | A | todo | alerts on a flashing clip, not on a turn-signal clip |
+| 1.3 | DL Streamer pipeline calling `ai/evd` via `gvapython`, FPS overlay, H.264 out | B | todo | same JSONL as `run_dev.py` on one clip |
+| 1.4 | `./run.sh <mp4>` on the Intel laptop, never crashes on a bad frame | B | todo | runs on 3 different clips |
+| 1.5 | Labels for all clips, tune/test split | D | todo | `data/labels.csv` complete |
+| 1.6 | `eval/score.py`: F1, FPR, TTAL per clip and total, tune vs test | C | todo | prints a table for 3 clips |
+| 1.7 | Demo viewer v1: video + JSON timeline + alert bar | C | todo | plays a mock and a real output |
 
-## Gate 3: demo freeze, `git tag demo`, backup video recorded
-| # | Task | Area | Status | Done when |
+## Gate 2: quality + innovation (H8-H16)
+| # | Task | Who | Status | Done when |
 |---|---|---|---|---|
-| 11 | Backup demo video, results, slides | data | todo | video saved, pitch rehearsed twice |
+| 2.1 | Fine-tuned detector (emergency vehicle + lightbar), INT8, augmentation | A | todo | better recall on far/night clips in eval |
+| 2.2 | Flash-first path (pulse map) + fusion | A | todo | night clip alerts earlier than with path 1 only |
+| 2.3 | States SUSPECT/CONFIRMED/HOLD, certainty bar, motion approaching/stationary/receding | A | todo | visible in overlay and debug JSONL |
+| 2.4 | Tune thresholds on the tune split only | A + C | todo | before/after table in PITCH_NOTES |
+| 2.5 | Speed: VA-API decode, detect every N frames, async, NPU classifier | B | todo | FPS table CPU / iGPU / NPU |
+| 2.6 | Overlay v2: state labels, certainty bar, pulse sparkline, FPS + devices | B (C designs) | todo | D understands it without explanation |
+| 2.7 | Viewer v2: pulse chart per vehicle, trap gallery mode | C | todo | gallery shows ≥4 traps |
+| 2.8 | Jury-eye review after every sync | D | todo | findings listed below |
 
-## Watch out for
-- Hard negatives: brake lights, turn signals, hazards, traffic lights, **amber beacons** (tow trucks,
-  road works), reflections on glass, LED billboards, police/ambulance with lights **off**, night glare.
-- The example frame in the brief is **daytime, fisheye, ambulance small and far**. Daytime flashes have
-  low contrast. **Test on daytime footage**, not only night.
-- A small, distant vehicle means few pixels in the ROI. Don't set the minimum box size too high.
-- Camera motion: brightness changes from motion can look like flashing. Tracker + per-track analysis
-  helps; consider normalising ROI brightness.
-- Jury video FPS is unknown. Frequency analysis must use **real timestamps / video FPS**, not assume 30.
-- `vehicles` must be empty when `emergency_active` is false. Easy to break.
-- One bad frame must not crash the run: log it and continue.
-- Every threshold lives in one config file. Keep `main` runnable at all times.
-- Nothing slow (VLM, big models) on the critical path: async only, as extra evidence.
+## Gate 3: polish + extras (H16-H20), then feature freeze at H-4
+| # | Task | Who | Status | Done when |
+|---|---|---|---|---|
+| 3.1 | "Stopped while we drive": compare with background motion | A | todo | parked-with-lights clip says stationary |
+| 3.2 | Optional siren audio score (only adds confidence) | A or B | todo | no change when the clip has no audio |
+| 3.3 | Synthetic test clips: paste a pulsing lightbar on vehicles | A or C | todo | 3 synthetic clips in eval |
+| 3.4 | Results page with final numbers on the **test** split | C | todo | numbers match `eval/score.py` |
+| 3.5 | Clean jury repo README, run instructions, architecture image | B | todo | a stranger runs it from the README |
 
-## Later (only if everything above is done): extra innovation points
-- **Siren detection from audio** (e.g. YAMNet via OpenVINO). Only a boost, never required: the jury video may have no audio.
-- **Async VLM verifier** on single frames: good for the presentation, never on the critical path.
-- **Fine-tuned detector** with emergency-vehicle classes (Intel Geti or Ultralytics, then OpenVINO).
-- **Heterogeneous compute**: detector on NPU, rest on GPU/CPU, with a table showing the gain.
-- **Adaptive compute**: full detection every N frames, tracking in between, higher rate once something is suspected.
+## Gate 4: demo (H20-H24)
+| # | Task | Who | Status | Done when |
+|---|---|---|---|---|
+| 4.1 | Backup demo video recorded, slides final | D + C | todo | file on 2 laptops + Drive |
+| 4.2 | Two full rehearsals with the live run | all | todo | under time, everyone knows their part |
 
-## Open questions (fill in)
-- [ ] Hardware: CPU model, is there an NPU? OS?
-- [ ] Deadline / time left:
-- [ ] Is DL Streamer installed on the provided machines?
-- [ ] Internet available (for models, datasets)?
-- [ ] Will we get any sample video from the organisers?
+## Jury-eye findings (D adds; owner fixes)
+| Time | Clip @ second | What went wrong | Lane | Status |
+|---|---|---|---|---|
 
-## Quick start
-```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install openvino opencv-python numpy ultralytics nncf
-
-# Which Intel devices do we have?
-python -c "import openvino as ov; print(ov.Core().available_devices)"
-
-# Detector -> OpenVINO INT8 (COCO: car=2, motorcycle=3, bus=5, truck=7)
-yolo export model=yolo11n.pt format=openvino int8=True
-```
-DL Streamer works best on Ubuntu / Intel's Docker image. Check element names with `gst-inspect-1.0`
-on the installed version.
+## Open questions
+- [ ] Deadline / exact duration:
+- [ ] DL Streamer preinstalled on the Intel laptop? Version:
+- [ ] Python version on the laptop; can we pip install / use Docker?
+- [ ] Internet during the event (datasets, models)?
+- [ ] Any sample video from the organisers? Its FPS / resolution?
+- [ ] One Intel laptop for the team, or more?

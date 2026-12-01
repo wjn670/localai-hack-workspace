@@ -14,6 +14,9 @@ Later rounds: new clips (or the same ones) with the newest logic. Each round is 
 results/review/rounds.txt on the backend branch (no code change for a new round). Clips that are
 not in SHARES are split between C and D by themselves; locked test clips are never shown.
 Earlier marks are filled in by box overlap, so a round is mostly checking, not marking again.
+New clips: a video in the share's clips/ folder that nobody has marked yet is run through the newest
+program on this laptop (backend/run_dev.py, a few minutes per clip, the next one in the background
+while you mark) and comes last in your queue. That needs the program's libraries (asked once).
 """
 from __future__ import annotations
 
@@ -21,10 +24,13 @@ import argparse
 import gzip
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
+import urllib.parse
 import webbrowser
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +52,7 @@ POOL = {"trap_sequential_workzone_lamps", "us_freeway_moveover_fail", "us_firetr
 ROUNDS = "results/review/rounds.txt"  # on origin/backend
 MARKS = "results/feedback"  # on the backend branch
 LOCAL = ROOT / "outputs" / "label"  # not in git: downloads of A's results and your marks
+RUN = LOCAL / "run"  # results of the program run on this laptop, one folder per logic version
 # Tune clips only (test clips are locked), split so both get about the same number of alerts.
 SHARES = {
     "C": ["day_uk_ambulance_overtake", "trap_night_billboards", "trap_hazard_lights", "still_ambulance_shoulder",
@@ -112,8 +119,7 @@ def owner(clip: str, clips: set) -> str:
     for who, names in SHARES.items():
         if clip in names:
             return who
-    new = sorted(c for c in clips if all(c not in names for names in SHARES.values()))
-    return "CD"[new.index(clip) % 2]
+    return "CD"[zlib.crc32(clip.encode()) % 2]  # fixed per name, so adding clips moves nobody's
 
 
 def send(path: Path, who: str) -> bool:
@@ -180,7 +186,57 @@ def video(clip: str) -> Path:
     return path
 
 
+def share_clips() -> set:
+    """Names of the videos in the share's clips/ folder (empty if the share cannot be read)."""
+    base, token = share_link().split("/s/", 1)
+    token = token.split("/")[0].split("?")[0].split("#")[0]
+    result = subprocess.run(["curl", "--fail", "--silent", "--show-error", "--connect-timeout", "30", "-X", "PROPFIND",
+                             "-H", "Depth: 1", "--user", token + ":", base + "/public.php/webdav/clips/"],
+                            capture_output=True)
+    if result.returncode:
+        print("cannot list the share's clips, new clips are left out this time")
+        return set()
+    hrefs = re.findall(r"<d:href>([^<]*\.mp4)</d:href>", result.stdout.decode(errors="replace"), re.I)
+    return {urllib.parse.unquote(h).rsplit("/", 1)[-1][:-4] for h in hrefs}
+
+
+def program_logic() -> str:
+    """The last commit that changed the detection logic (ai/, config/): names the run and its marks."""
+    return output("log", "-1", "--format=%h", "--", "ai", "config")
+
+
+def program_ready() -> bool:
+    """The program's libraries (requirements.txt); offered to install once if they are missing."""
+    check = [sys.executable, "-c", "import openvino, cv2, numpy, yaml"]
+    if subprocess.run(check, capture_output=True).returncode == 0:
+        return True
+    answer = input("New clips need the detection program's libraries (OpenVINO, OpenCV; about 150 MB). "
+                   "Install them now? [Y/n] ").strip().lower()
+    if answer not in ("", "y", "yes", "t", "tak"):
+        return False
+    subprocess.run([sys.executable, "-m", "pip", "install", "-r", str(ROOT / "requirements.txt")])
+    return subprocess.run(check, capture_output=True).returncode == 0
+
+
+def run_program(clip: str, logic: str) -> Path:
+    """The newest program on one clip, on this laptop; the result is kept, so it runs once."""
+    debug = RUN / logic / (clip + ".debug.jsonl")
+    if debug.exists():
+        return debug
+    cmd = [sys.executable, str(ROOT / "backend" / "run_dev.py"), str(video(clip)), "--out", str(debug.parent),
+           "--no-video"]
+    if sys.platform == "darwin":
+        cmd += ["--config", str(ROOT / "config" / "mac.yaml")]  # A's settings for Macs
+    print("running the program on %s (a few minutes) ..." % clip, flush=True)
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True)
+    if result.returncode or not debug.exists():
+        raise RuntimeError("the program failed on %s:\n%s" % (clip, result.stderr.decode(errors="replace")[-800:]))
+    return debug
+
+
 def alerts_file(clip: str, logic: str, where: str = None) -> Path:
+    if where == "run":
+        return run_program(clip, logic)
     if not where:
         where = "%s:results/label_pool" % POOL_COMMIT if clip in POOL else "%s:results/latest/clips" % RESULTS_COMMIT
     packed = git("show", "%s/%s.debug.jsonl.gz" % (where, clip))
@@ -260,10 +316,12 @@ class Queue:
                 self.loading.join()
             out = LOCAL / "unsent" / ("%s__%s.json" % (clip, logic))
             number = self.total - len(self.todo)
-            print("\n=== %d of %d: %s ===" % (number, self.total, clip + ("  (round %d)" % number_of_round if number_of_round > 1 else "")),
+            print("\n=== %d of %d: %s ===" % (number, self.total, clip + ("  (new clip)" if where == "run" else "  (round %d)" % number_of_round if number_of_round > 1 else "")),
                   flush=True)
             try:
                 path = video(clip)
+                if where == "run":
+                    run_program(clip, logic)
             except RuntimeError as error:
                 self.skipped.append((clip, str(error)))
                 print("SKIPPED: %s\nIt comes back the next time you start, once the video is on the share." % error)
@@ -275,22 +333,26 @@ class Queue:
         title = "%d / %d   %s" % (number, self.total, clip)
         debug = alerts_file(clip, logic, where)
         seed = []
-        if number_of_round > 1:
+        if where == "run":
+            title += "   NEW CLIP, newest program (%s)" % logic
+        elif number_of_round > 1:
             seed = suggestions(clip, debug, logic)
             title += "   ROUND %d: %d marks filled in from earlier rounds, please check them" % (number_of_round, len(seed))
         job = (path, debug, out, logic, title, seed)
         self.current = (clip, out)
         if self.todo:
-            self.loading = threading.Thread(target=self.prefetch, args=(self.todo[0][0],), daemon=True)
+            self.loading = threading.Thread(target=self.prefetch, args=self.todo[0], daemon=True)
             self.loading.start()
         return job
 
     @staticmethod
-    def prefetch(clip: str):
+    def prefetch(clip: str, logic: str, where: str, _round: int):
         try:
             video(clip)
+            if where == "run":
+                run_program(clip, logic)
         except Exception as error:  # it is tried again when its turn comes
-            print("background download of %s failed: %s" % (clip, error))
+            print("background work on %s failed: %s" % (clip, error))
 
     def after(self, saved: bool):
         if saved:
@@ -319,11 +381,21 @@ def main() -> int:
     mine = [(c, LOGIC, None, 1) for c in SHARES[who]]
     mine += [(c, logic, where, n) for n, logic, where, clips in later for c in sorted(clips)
              if owner(c, clips) == who]
+    share_link()  # ask in the terminal now, not in the middle of a download
+    known = set().union(*SHARES.values(), POOL, locked(), *[clips for _, _, _, clips in later])
+    marked = {clip for clip, _ in done}
+    fresh = sorted(c for c in share_clips() - known - marked if owner(c, set()) == who)
     if args.list:
         for clip, logic, _, n in mine:
             print("%-5s %-34s round %d" % ("done" if (clip, logic) in done else "todo", clip, n))
+        for clip in fresh:
+            print("%-5s %-34s new clip" % ("todo", clip))
         return 0
-    share_link()  # ask in the terminal now, not in the middle of a download
+    if fresh and program_ready():
+        logic = program_logic()
+        mine += [(c, logic, "run", 0) for c in fresh]
+    elif fresh:
+        print("%d new clips left out: the program's libraries are missing" % len(fresh))
     queue = Queue(who, [item for item in mine if item[:2] not in done])
     first = queue.next()
     if not first:

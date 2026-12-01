@@ -26,3 +26,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 16:40  B  DL Streamer test results (<clip>.jsonl + .debug.jsonl) are committed to results/dlstreamer/ by try.sh, so C scores them: python3 eval/score.py --outputs results/dlstreamer. Not published to the jury repo.
 17:00  B  DL Streamer uploads go to the share's /outputs/dlstreamer/ (A's Mac runs use /outputs/ with the same clip names and would overwrite them). Git: results/dlstreamer/ (B) next to results/latest/ (A).
 17:45  B  try.sh opens a review page after each clip (backend/dlstreamer/review.py): mark each alert real/false + why, and missed vehicles. Marks with per-frame boxes go to results/feedback/<clip>__<logic>.json: per-vehicle training data for A.
+18:05  B  C and D mark alerts on their own laptops: python backend/label.py C|D (team/C_D_labeling.md), on A's saved results f404bd0, fixed split of the tune clips, marks pushed to results/feedback/.

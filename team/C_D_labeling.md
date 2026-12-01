@@ -1,0 +1,36 @@
+# Marking alerts (C and D)
+
+Tell the detector what it got right and wrong. Needs Python and git; Windows, macOS or Linux.
+
+## Once
+In your repo folder:
+
+    git fetch origin
+    git worktree add ../evd-label backend
+
+This makes a second folder `evd-label` next to your repo, so your own work stays untouched.
+
+## Every time
+    cd ../evd-label
+    python backend/label.py C       # D types: python backend/label.py D     (macOS: python3)
+
+The first run asks for the link to the shared clips folder. The browser opens with a video:
+
+| Key | Meaning |
+|---|---|
+| 1 | real emergency vehicle with its lights on |
+| 2 | false: brake or tail light |
+| 3 | false: reflection or shadow (sun on paint, glass, sky) |
+| 4 | false: turn signal, hazard, amber beacon |
+| 5 | false: sign, billboard, traffic or street light |
+| 6 | false: light of another vehicle |
+| 7 | false: something else (write it in the note) |
+| ↓ ↑ | next / previous without marking |
+| s | slow motion |
+| Enter | save: the marks are sent and the next clip opens |
+
+- The yellow box plays in a loop. The cyan box is what the program took for a lamp: look there.
+- Not sure? Skip with ↓. A missing mark is better than a wrong one.
+- Missed emergency vehicle: click its grey box (or pause and drag a rectangle), then 1.
+- Ctrl+C in the terminal stops; the same command continues later.
+- C and D get different clips. `python backend/label.py C --list` shows what is left.

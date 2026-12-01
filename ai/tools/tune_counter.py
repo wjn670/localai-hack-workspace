@@ -41,7 +41,8 @@ def load():
             continue
         frames = all_runs[name]
         alerting = {v["track_id"] for f in frames for v in f["vehicles"]}
-        tracks = defaultdict(list)  # id -> [(frame, alert, gap, lamp area, red only)]
+        tracks = defaultdict(list)  # id -> [(frame, alert, gap, lamp area, red only, box width / frame width)]
+        frame_w = max([v["box_2d"][2] for f in frames for v in f["vehicles"] + f["candidates"]] + [1])
         last = {}
         for i, f in enumerate(frames):
             for alert, group in ((True, f["vehicles"]), (False, f["candidates"])):
@@ -51,7 +52,8 @@ def load():
                     last[tid] = f["t"]
                     if tid in alerting:
                         tracks[tid].append((i, alert, gap, float(v["lf"].get("area", 0) or 0) if alert else 0.0,
-                                            alert and v["colors"] == ["red"]))
+                                            alert and v["colors"] == ["red"],
+                                            (v["box_2d"][2] - v["box_2d"][0]) / frame_w))
         sampled = []
         for tr in (t for t in truth["frames"] if t["clip"] == name and t["frame"] < len(frames)):
             sampled.append((tr, [(v["track_id"], any(same_vehicle(v["box_2d"], e) for e in tr["ev_boxes"]),
@@ -66,11 +68,12 @@ def load():
 
 
 def shown(clip: dict, p: dict) -> set:
-    """{(frame, track id)} the counter shows."""
+    """{(frame, track id)} the counter shows. With "big_w" / "big_area": a vehicle that wide (share of
+    the frame) or with that big a lamp skips the counter and keeps today's alert."""
     out = set()
     for tid, events in clip["tracks"].items():
         level, on = 0.0, False
-        for i, alert, gap, area, red in events:
+        for i, alert, gap, area, red, width in events:
             if not alert:
                 level = max(level - p["drain"] * gap, 0.0)
                 on = on and level >= p["off"]
@@ -81,7 +84,7 @@ def shown(clip: dict, p: dict) -> set:
                 weight *= p["red"]
             level = min(max(level - p["drain"] * (gap - step), 0.0) + weight * step, 3.0)
             on = level >= (p["off"] if on else p["on"])
-            if on:
+            if on or width >= p.get("big_w", 9) or area >= p.get("big_area", 9):
                 out.add((i, tid))
     return out
 

@@ -1,0 +1,2 @@
+# Clips that must never be used for tuning or scoring. One name per line, then " # reason".
+us_minneapolis_code3 # ambulance drives through, but labels disagree (no event vs alert); Wiktor excluded it 2026-12-01

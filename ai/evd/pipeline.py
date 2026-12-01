@@ -95,6 +95,29 @@ class Pipeline:
                 v.reason = "flashing lamps belong to an overlapping vehicle"
                 self._states[v.track_id].fusion.reset()
 
+    def _sync_features(self, result: FrameResult, signals: Dict[int, Optional[np.ndarray]]) -> None:
+        """Lamps on different vehicles that flash in perfect sync are usually ONE source and its
+        reflections (beacons lighting up the cars around them). Only the brightest is the source."""
+        lit = [v for v in result.vehicles + result.candidates
+               if v.state != NONE and signals.get(v.track_id) is not None and signals[v.track_id].size >= 8]
+        for v in lit:
+            v.lf["synced_with"] = 0
+            v.lf["brightest_of_synced"] = True
+        for i, a in enumerate(lit):
+            for b in lit[i + 1:]:
+                sa, sb = signals[a.track_id], signals[b.track_id]
+                n = min(sa.size, sb.size)
+                x, y = sa[-n:], sb[-n:]
+                if x.std() <= 1e-9 or y.std() <= 1e-9:
+                    continue
+                if float(np.corrcoef(x, y)[0, 1]) > 0.8:
+                    a.lf["synced_with"] += 1
+                    b.lf["synced_with"] += 1
+                    if x.max() >= y.max():
+                        b.lf["brightest_of_synced"] = False
+                    else:
+                        a.lf["brightest_of_synced"] = False
+
     def flash_details(self) -> Dict[int, object]:
         """Last flash analysis per track ID (region, pulsing cells, signals). For debugging tools."""
         return {tid: st.last for tid, st in self._states.items() if st.last is not None}
@@ -147,6 +170,7 @@ class Pipeline:
         brightness = float(frame_bgr[::8, ::8].max(axis=2).mean()) / 255.0
         result = FrameResult(frame=self._frame, t=t, width=width, height=height, devices=dict(self.devices))
         by_size = sorted(tracks, key=lambda tr: -(tr.box[2] - tr.box[0]) * (tr.box[3] - tr.box[1]))
+        signals: Dict[int, Optional[np.ndarray]] = {}
         for rank, tr in enumerate(by_size):
             vehicle = VehicleResult(track_id=tr.id, box=tr.box, confidence=0.0, state=NONE,
                                     det_score=tr.score, reason="not analysed (too many vehicles)")
@@ -170,6 +194,8 @@ class Pipeline:
                 vehicle.flash_score, vehicle.flash_hz = flash.score, flash.hz
                 vehicle.colors, vehicle.pulse, vehicle.reason = flash.colors, flash.pulse, flash.reason
                 vehicle.motion = st.motion.update(tr.box, t)
+                vehicle.lf = dict(flash.lf)
+                signals[tr.id] = flash.lamp_signal
                 if state != NONE:
                     vehicle.lightbar_box = flash.lightbar_box
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
@@ -180,6 +206,7 @@ class Pipeline:
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
             (result.vehicles if reported else result.candidates).append(vehicle)
 
+        self._sync_features(result, signals)
         self._resolve_shared_lamps(result)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)

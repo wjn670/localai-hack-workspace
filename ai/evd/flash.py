@@ -41,7 +41,7 @@ import numpy as np
 
 from .types import Box
 
-RED, BLUE, AMBER, BRIGHT = 0, 1, 2, 3  # maps: colours and brightness
+RED, BLUE, AMBER, BRIGHT, RAWV = 0, 1, 2, 3, 4  # maps: colours, brightness, raw brightness (not normalised)
 
 
 @dataclass
@@ -63,6 +63,8 @@ class FlashFeatures:
     roi: Optional[Tuple[int, int, int, int]] = None  # analysed region in frame pixels
     cells: Optional[np.ndarray] = None  # flash strength per grid cell
     series: Dict[str, np.ndarray] = field(default_factory=dict)  # t, red, blue, left, right
+    lf: Dict[str, object] = field(default_factory=dict)  # light features of the lamp group (see _features)
+    lamp_signal: Optional[np.ndarray] = None  # light of the lamp group over the window (for cross-vehicle sync)
 
 
 def light_maps(bgr: np.ndarray, c: dict) -> np.ndarray:
@@ -88,7 +90,7 @@ def light_maps(bgr: np.ndarray, c: dict) -> np.ndarray:
         w = float(c["white_core"]) * white
         red = red + np.where(near_red & ~near_blue, w, 0.0)
         blue = blue + np.where(near_blue, w, 0.0)
-    return np.stack([red, blue, amber, val / 255.0]).astype(np.float32)
+    return np.stack([red, blue, amber, val / 255.0, val / 255.0]).astype(np.float32)
 
 
 @dataclass
@@ -112,6 +114,7 @@ class FlashAnalyzer:
         self._t: Deque[float] = deque()
         self._maps: Deque[np.ndarray] = deque()  # (3, grid_h, grid_w), already 3x3-max-pooled
         self._bar: Optional[np.ndarray] = None  # smoothed lightbar, as fractions of the region
+        self._g: Deque[float] = deque()  # global frame brightness, same samples as _t
 
     # ------------------------------------------------------------------ region
     def _roi(self, box: Box, shape: Tuple[int, ...]) -> Optional[Tuple[int, int, int, int]]:
@@ -135,7 +138,8 @@ class FlashAnalyzer:
             scale = c["roi_max_px"] / longest
             crop = cv2.resize(crop, (max(4, int(crop.shape[1] * scale)), max(3, int(crop.shape[0] * scale))),
                               interpolation=cv2.INTER_AREA)
-        maps = light_maps(crop, c) * norm
+        maps = light_maps(crop, c)
+        maps[:RAWV] *= norm  # raw brightness stays unnormalised (to find saturated lamp cores)
         h, w = maps.shape[1:]
         # Max (not mean) per cell: a small lamp keeps its full brightness instead of being averaged away.
         if h >= self.grid_h and w >= self.grid_w:
@@ -201,6 +205,55 @@ class FlashAnalyzer:
         started = bright & deep & recent & (rises >= 1)
         return _Cells(peak, depth, transitions, hz, flashing, started)
 
+    # -------------------------------------------------------------- features
+    def _features(self, series, emergency, red_x, blue_x, group, roi, box) -> Dict[str, object]:
+        """Physical description of the lamp group, for rules that tell beacons from car lights."""
+        rx1, ry1, rx2, ry2 = roi
+        bx1, by1, bx2, by2 = box
+        bw, bh = max(bx2 - bx1, 1.0), max(by2 - by1, 1.0)
+        cw, ch = (rx2 - rx1) / self.grid_w, (ry2 - ry1) / self.grid_h
+        ys, xs = np.nonzero(group)
+        lamp_y = ry1 + (ys.mean() + 0.5) * ch
+        lf: Dict[str, object] = {"rel_y": round(float((lamp_y - by1) / bh), 3),
+                                 "area": round(float(group.sum()) / ((self.grid_w - 2) * (self.grid_h - 2)), 3)}
+        # Saturated core: a real lamp burns out the sensor at its peak (raw brightness >= 0.94).
+        rawv_peak = series[:, RAWV][:, group].max(axis=0)
+        lf["core"] = round(float((rawv_peak >= 0.94).mean()), 3)
+        # Sharpness: share of samples NOT stuck between off and on.
+        sig = emergency[:, group].max(axis=1)
+        lo, hi = float(np.percentile(sig, 5)), float(np.percentile(sig, 95))
+        if hi > lo:
+            z = (sig - lo) / (hi - lo)
+            lf["sharpness"] = round(float(1.0 - ((z > 0.25) & (z < 0.75)).mean()), 3)
+        # Does it simply follow the whole scene's brightness?
+        g = np.array(self._g)
+        if g.size == sig.size and g.std() > 1e-6 and sig.std() > 1e-9:
+            lf["global_corr"] = round(float(np.corrcoef(sig, g)[0, 1]), 3)
+        # Blobs: separate lamps. Tail/brake-light pair = two red lamps, same height, either side,
+        # near the edges, lit together, below the roof line.
+        count, labels = cv2.connectedComponents(group.astype(np.uint8), connectivity=8)
+        blobs = []
+        for label in range(1, count):
+            m = labels == label
+            yy, xx = np.nonzero(m)
+            cx = rx1 + (xx.mean() + 0.5) * cw
+            cy = ry1 + (yy.mean() + 0.5) * ch
+            red_peak, blue_peak = float(red_x[:, m].max()), float(blue_x[:, m].max())
+            blobs.append({"cx": (cx - bx1) / bw, "cy": (cy - by1) / bh, "red": red_peak > 1.5 * blue_peak,
+                          "sig": emergency[:, m].max(axis=1), "size": int(m.sum())})
+        lf["blobs"] = len(blobs)
+        if len(blobs) >= 2:
+            a, b = sorted(blobs, key=lambda x: -x["size"])[:2]
+            left, right = (a, b) if a["cx"] < b["cx"] else (b, a)
+            corr = float(np.corrcoef(left["sig"], right["sig"])[0, 1]) if left["sig"].std() > 0 and right["sig"].std() > 0 else 0.0
+            lf["pair_corr"] = round(corr, 3)
+            lf["pair_dy"] = round(abs(left["cy"] - right["cy"]), 3)
+            lf["pair_taillight"] = bool(left["red"] and right["red"] and abs(left["cy"] - right["cy"]) < 0.12
+                                        and left["cx"] < 0.35 and right["cx"] > 0.65
+                                        and abs((left["cx"] + right["cx"]) / 2 - 0.5) < 0.12
+                                        and corr > 0.5 and (left["cy"] + right["cy"]) / 2 > 0.3)
+        return lf
+
     # ----------------------------------------------------------------- drift
     def _drift(self, emergency: np.ndarray, group: np.ndarray, ts: np.ndarray) -> float:
         """Speed (region widths per second) at which the lit spot of the lamp group moves."""
@@ -234,9 +287,11 @@ class FlashAnalyzer:
         if c["normalize_by_global_brightness"]:
             norm = 1.0 / max(global_brightness, c["global_brightness_floor"])
         self._t.append(t)
+        self._g.append(global_brightness)
         self._maps.append(self._measure(frame_bgr[roi[1]:roi[3], roi[0]:roi[2]], norm))
         while self._t and t - self._t[0] > c["window_s"]:
             self._t.popleft()
+            self._g.popleft()
             self._maps.popleft()
         if len(self._t) < 4 or self._t[-1] - self._t[0] < c["min_span_s"]:
             f.reason = "collecting history"
@@ -381,6 +436,10 @@ class FlashAnalyzer:
         b = self._bar
         f.lightbar_box = (rx1 + b[0] * (rx2 - rx1), ry1 + b[1] * (ry2 - ry1),
                           rx1 + b[2] * (rx2 - rx1), ry1 + b[3] * (ry2 - ry1))
+
+        f.lf = self._features(series, emergency, red_x, blue_x, group, roi, box)
+        f.lf["alternating"] = f.alternating
+        f.lamp_signal = emergency[:, group].max(axis=1)
 
         colours = "/".join(f.colors) or "light"
         if f.flashing:

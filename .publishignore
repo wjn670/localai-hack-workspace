@@ -50,3 +50,7 @@ node_modules/
 /team/
 /data/clips.md
 /frontend/mock/
+
+# Test results (internal)
+/results/
+/data/excluded_clips.txt

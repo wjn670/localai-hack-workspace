@@ -111,7 +111,9 @@ def main() -> int:
         if s["lost"]:
             print("   lost: %s" % ", ".join(sorted(set(s["lost"]))))
     if len(results) > 1:
-        old, new = results[0], results[-1]
+        # The verdict compares the last two rows (before and after on the SAME clips). The first row
+        # can be an earlier check on other clips, shown for reference only.
+        old, new = results[-2], results[-1]
         good = (len(new["lost"]) <= len(old["lost"]) and new["false_alarm_s_per_h"] < old["false_alarm_s_per_h"]
                 and new["caught"] >= old["caught"] - 0.05)
         print("\n%s: %s" % ("BETTER" if good else "NOT BETTER", runs[-1].name) +

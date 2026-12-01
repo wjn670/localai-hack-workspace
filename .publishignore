@@ -57,8 +57,4 @@ node_modules/
 # Test results from the Intel laptop (try.sh), read by eval/score.py --outputs results/dlstreamer
 /results/
 # Test results (internal)
-/results/
 /data/excluded_clips.txt
-/backend/label.py
-/label.cmd
-/label.command

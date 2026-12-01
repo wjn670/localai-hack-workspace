@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import json
 import os
 import subprocess
 import sys
@@ -27,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend" / "dlstreamer"))
-from review import Review  # noqa: E402
+from review import Review, read_tracks  # noqa: E402
 
 # A's results we mark: fixed, so everyone sees the same alerts and the split stays the same.
 RESULTS_COMMIT = "f404bd0"  # on origin/ai-wip
@@ -170,6 +171,42 @@ def alerts_file(clip: str, logic: str) -> Path:
     return path
 
 
+def overlap(a: list, b: list) -> float:
+    """Intersection over union of two boxes [x0, y0, x1, y1]."""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    area = lambda x: (x[2] - x[0]) * (x[3] - x[1])
+    return w * h / (area(a) + area(b) - w * h)
+
+
+def suggestions(clip: str, debug: Path) -> list:
+    """Round 2 starts from the round-1 marks: each new alert takes the verdict of the round-1 vehicle
+    whose boxes it shares on most of its alert frames (same frames, overlap 0.5+; the round-1 vehicle
+    counts on every frame it was seen, since the new logic alerts at other moments). Drawn (missed)
+    vehicles are copied as they are. The person checks them and saves."""
+    names = git("ls-tree", "--name-only", "origin/backend", MARKS + "/").stdout.decode().split()
+    old = [n for n in names if Path(n).name.startswith(clip + "__") and not n.endswith("__%s.json" % NEW_LOGIC)]
+    if not old:
+        return []
+    marks = json.loads(git("show", "origin/backend:" + old[-1]).stdout)["marks"]
+    seed = [{k: v for k, v in m.items() if k != "frames"} for m in marks if m.get("track_id") is None]
+    old_boxes = [(m["verdict"], {f["frame"]: f["box_2d"] for f in m.get("frames", [])})
+                 for m in marks if m.get("track_id") is not None]
+    for tid, track in read_tracks(debug)["tracks"].items():
+        alerted = [(i, box) for i, box, alert, _ in track["frames"] if alert]
+        if not alerted:
+            continue
+        hits = {}
+        for n, (verdict, boxes) in enumerate(old_boxes):
+            hits[n] = sum(1 for i, box in alerted if i in boxes and overlap(box, boxes[i]) >= 0.5)
+        best = max(hits, key=hits.get, default=None)
+        if best is not None and hits[best] >= len(alerted) / 2:
+            seed.append({"track_id": int(tid), "verdict": old_boxes[best][0]})
+    return seed
+
+
 def who_am_i(asked: str) -> str:
     """C or D: from the command line, else asked once and remembered in .env."""
     env = ROOT / ".env"
@@ -213,8 +250,13 @@ class Queue:
         return None
 
     def start(self, clip: str, logic: str, out: Path, path: Path, number: int):
-        title = "%d / %d   %s%s" % (number, self.total, clip, "   ROUND 2: new logic" if logic == NEW_LOGIC else "")
-        job = (path, alerts_file(clip, logic), out, logic, title)
+        title = "%d / %d   %s" % (number, self.total, clip)
+        debug = alerts_file(clip, logic)
+        seed = []
+        if logic == NEW_LOGIC:
+            seed = suggestions(clip, debug)
+            title += "   ROUND 2: %d marks filled in from round 1, please check them" % len(seed)
+        job = (path, debug, out, logic, title, seed)
         self.current = (clip, out)
         if self.todo:
             self.loading = threading.Thread(target=self.prefetch, args=(self.todo[0][0],), daemon=True)

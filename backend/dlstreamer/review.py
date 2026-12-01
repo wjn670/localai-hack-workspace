@@ -54,10 +54,12 @@ def build_record(clip: str, logic: str, data: dict, answer: dict) -> dict:
 
 class Review(ThreadingHTTPServer):
     """`after(saved)` (optional) is called when the user saves or skips a clip. It returns the next
-    one as (video, debug, out, logic, title), or None when there is nothing left."""
+    one as (video, debug, out, logic, title, seed), or None when there is nothing left.
+    `seed` (optional): marks the page starts with when <out> does not exist yet, e.g. suggested
+    from an earlier round; the user checks them and saves."""
 
-    def __init__(self, video: Path, debug: Path, out: Path, logic: str, title: str = "", after=None,
-                 port: int = 0):
+    def __init__(self, video: Path, debug: Path, out: Path, logic: str, title: str = "", seed: list = None,
+                 after=None, port: int = 0):
         try:
             super().__init__(("127.0.0.1", port), Handler)  # this computer only; port 0 = any free one
         except OSError:
@@ -65,14 +67,16 @@ class Review(ThreadingHTTPServer):
         self.visited = False
         self.after = after
         self.saved = False
-        self.load(video, debug, out, logic, title)
+        self.load(video, debug, out, logic, title, seed)
 
-    def load(self, video: Path, debug: Path, out: Path, logic: str, title: str = ""):
+    def load(self, video: Path, debug: Path, out: Path, logic: str, title: str = "", seed: list = None):
         self.video, self.out, self.logic, self.title = video, out, logic, title or video.stem
+        self.seed = seed or []
         self.data = read_tracks(debug)
 
     def page_data(self) -> dict:
-        previous = json.loads(self.out.read_text(encoding="utf-8")) if self.out.exists() else {}
+        previous = (json.loads(self.out.read_text(encoding="utf-8")) if self.out.exists()
+                    else {"marks": self.seed})
         marks = [{k: v for k, v in m.items() if k != "frames"} for m in previous.get("marks", [])]
         return dict(self.data, clip=self.video.stem, title=self.title, note=previous.get("note", ""), marks=marks)
 

@@ -227,6 +227,9 @@ class Pipeline:
             typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
             needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
+            if reported and tr.box[2] - tr.box[0] > fc.get("max_box_width", 9) * width:
+                reported = False  # a box this wide is the dashcam's own bonnet, never a vehicle ahead
+                vehicle.reason = "box wider than %d%% of the frame (dashcam bonnet)" % (100 * fc["max_box_width"])
             (result.vehicles if reported else result.candidates).append(vehicle)
 
         self._sync_features(result, signals)

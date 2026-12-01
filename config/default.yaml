@@ -90,6 +90,8 @@ fusion:
   certainty_up: 0.5       # smoothing: fast up...
   certainty_down: 0.15    # ...slow down
   max_tracks: 12          # analyse at most this many vehicles per frame (largest first)
+  max_box_width: 0.85     # never alert on a box wider than this share of the frame: it is the
+                          # dashcam's own bonnet (review marks: no real vehicle lost; 9 = off)
   # Evidence counter: report a vehicle only after its lamps flashed for a while (real beacons
   # keep flashing for seconds, most false alarms are short bursts). Seconds of evidence:
   evidence_counter: false

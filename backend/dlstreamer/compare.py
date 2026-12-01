@@ -9,6 +9,7 @@ pixels, because OpenCV and DL Streamer decode and resize frames differently.
 from __future__ import annotations
 
 import json
+import os
 import sys
 
 MIN_IOU = 0.8
@@ -24,6 +25,12 @@ def iou(a, b) -> float:
 def load(path):
     with open(path, "r", encoding="utf-8") as f:
         return [json.loads(line) for line in f]
+
+
+def load_debug(path):
+    """The runner's .debug.jsonl next to the spec JSONL (every track, with reasons), if present."""
+    debug = path[:-len(".jsonl")] + ".debug.jsonl" if path.endswith(".jsonl") else None
+    return load(debug) if debug and os.path.exists(debug) else None
 
 
 def main() -> int:
@@ -47,11 +54,21 @@ def main() -> int:
     print("SAME" if same else "DIFFERENT")
     if not same and (flags or boxes):
         first = min(flags[:1] + boxes[:1])
-        print("\nframes around the first difference (%d):" % first)
-        for i in range(max(first - 1, 0), min(first + 3, len(a), len(b))):
-            for name, row in (("A", a[i]), ("B", b[i])):
-                print(" %d %s alert=%s %s" % (i, name, row["emergency_active"],
-                                             json.dumps(row["vehicles"], separators=(",", ":"))))
+        da, db = load_debug(sys.argv[1]), load_debug(sys.argv[2])
+        print("\nframes around the first difference (%d), every tracked vehicle:" % first)
+        for i in sorted({max(first - k, 0) for k in (30, 15, 5, 1, 0)} | {first + 2}):
+            if i >= min(len(a), len(b)):
+                continue
+            for name, rows, debug in (("A", a, da), ("B", b, db)):
+                if debug and i < len(debug):
+                    tracks = ["#%s %s box=%s det=%s flash=%s hz=%s %s" % (
+                        v["track_id"], v["state"], v["box_2d"], v["det_score"], v["flash_score"],
+                        v["flash_hz"], v["reason"]) for v in debug[i]["vehicles"] + debug[i]["candidates"]]
+                else:
+                    tracks = [json.dumps(v, separators=(",", ":")) for v in rows[i]["vehicles"]]
+                print(" %d %s alert=%s" % (i, name, rows[i]["emergency_active"]))
+                for line in tracks:
+                    print("      " + line)
     return 0 if same else 1
 
 

@@ -162,15 +162,24 @@ class Queue:
         self.loading = None
 
     def next(self):
-        if not self.todo:
-            return None
-        clip = self.todo.pop(0)
-        if self.loading:
-            self.loading.join()
-        out = LOCAL / "unsent" / ("%s__%s.json" % (clip, LOGIC))
-        number = self.total - len(self.todo)
-        print("\n=== %d of %d: %s ===" % (number, self.total, clip), flush=True)
-        job = (video(clip), alerts_file(clip), out, LOGIC, "%d / %d   %s" % (number, self.total, clip))
+        """The next clip whose video can be downloaded; a missing video is skipped, not the end of the session."""
+        while self.todo:
+            clip = self.todo.pop(0)
+            if self.loading:
+                self.loading.join()
+            out = LOCAL / "unsent" / ("%s__%s.json" % (clip, LOGIC))
+            number = self.total - len(self.todo)
+            print("\n=== %d of %d: %s ===" % (number, self.total, clip), flush=True)
+            try:
+                path = video(clip)
+            except RuntimeError as error:
+                print("SKIPPED: %s\nIt comes back the next time you start, once the video is on the share." % error)
+                continue
+            return self.start(clip, out, path, number)
+        return None
+
+    def start(self, clip: str, out: Path, path: Path, number: int):
+        job = (path, alerts_file(clip), out, LOGIC, "%d / %d   %s" % (number, self.total, clip))
         self.current = (clip, out)
         if self.todo:
             self.loading = threading.Thread(target=self.prefetch, args=(self.todo[0],), daemon=True)

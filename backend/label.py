@@ -30,6 +30,14 @@ from review import Review  # noqa: E402
 # A's results we mark: fixed, so everyone sees the same alerts and the split stays the same.
 RESULTS_COMMIT = "f404bd0"  # on origin/ai-wip
 LOGIC = "27ea49a"  # the code that produced them
+# Extra clips (videos in the share, sources in results/label_pool/SOURCES.md): same logic and settings.
+POOL_COMMIT = "d5f5d36"  # on origin/label-pool
+POOL = {"trap_sequential_workzone_lamps", "us_freeway_moveover_fail", "us_firetruck_pass_attempt",
+        "pl_karetka_autostrada", "night_rain_amr_code3", "de_rtw_night_jam", "us_police_suv_far_moveover",
+        "pt_ambulance_ahead", "us_firetruck_red_light", "trap_iowa_cop_no_lights", "trap_ni_night_cones",
+        "us_newark_firetrucks_roadside", "pl_policja_kia_roadside", "au_ambulance_freeway", "lowq_de_rtw_autobahn",
+        "uk_fire_engine_m48", "us_firetruck_far_intersection", "uk_paisley_fire_engine",
+        "trap_red_light_brake_lights", "trap_cayman_night_roadworks", "trap_night_overpass_signals"}
 MARKS = "results/feedback"  # on the backend branch
 LOCAL = ROOT / "outputs" / "label"  # not in git: downloads of A's results and your marks
 # Tune clips only (test clips are locked), split so both get about the same number of alerts.
@@ -37,12 +45,18 @@ SHARES = {
     "C": ["day_uk_ambulance_overtake", "trap_night_billboards", "trap_hazard_lights", "still_ambulance_shoulder",
           "snow_ambulance_yielding", "fisheye_ny_ems", "night_medicwest_oncoming", "lowq_russia_pedestrian",
           "trap_recovery_truck_roadworks", "trap_ambulance_lights_off",
-          "us_preemption_traffic_signal", "us_chp_highway_pullover"],
+          "us_preemption_traffic_signal", "us_chp_highway_pullover",
+          "trap_sequential_workzone_lamps", "us_freeway_moveover_fail", "us_firetruck_pass_attempt",
+          "pl_karetka_autostrada", "night_rain_amr_code3", "de_rtw_night_jam", "us_police_suv_far_moveover",
+          "pt_ambulance_ahead", "us_firetruck_red_light", "trap_iowa_cop_no_lights", "trap_ni_night_cones"],
     "D": ["still_dallas_police_roadside", "trap_brakelights_roadworks", "day_au_fire_engine",
           "night_ambulance_trafficjam", "pl_straz_pozarna_czolowka", "trap_school_bus_red_lights",
           "pl_przepuszczanie_karetki", "pl_nieprzepuszczenie_karetki", "us_firetruck_lights_no_siren",
           "trap_seattle_dark_tunnel", "trap_flashing_yellow_turn",
-          "uk_red_light_emergency", "pl_policja_nieoznakowane_bmw"],
+          "uk_red_light_emergency", "pl_policja_nieoznakowane_bmw",
+          "us_newark_firetrucks_roadside", "pl_policja_kia_roadside", "au_ambulance_freeway", "lowq_de_rtw_autobahn",
+          "uk_fire_engine_m48", "us_firetruck_far_intersection", "uk_paisley_fire_engine",
+          "trap_red_light_brake_lights", "trap_cayman_night_roadworks", "trap_night_overpass_signals"],
 }
 
 
@@ -130,7 +144,8 @@ def video(clip: str) -> Path:
 
 
 def alerts_file(clip: str) -> Path:
-    packed = git("show", "%s:results/latest/clips/%s.debug.jsonl.gz" % (RESULTS_COMMIT, clip))
+    where = "%s:results/label_pool" % POOL_COMMIT if clip in POOL else "%s:results/latest/clips" % RESULTS_COMMIT
+    packed = git("show", "%s/%s.debug.jsonl.gz" % (where, clip))
     if packed.returncode:
         sys.exit("Cannot read A's results for %s. Run: git fetch origin" % clip)
     path = LOCAL / (clip + ".debug.jsonl")

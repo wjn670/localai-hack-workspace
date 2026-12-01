@@ -8,7 +8,9 @@
 #   bash backend/dlstreamer/try.sh <video.mp4>  # one video, no window
 #
 # The shared folder's link is asked once and kept in .env (never in git).
-# The report of each run is saved as outputs/<clip>.compare.txt.
+# Default: only the DL Streamer pipeline (fast); the options window can add the OpenCV comparison.
+# Each run is checked against D's labels (vs_labels.py). The report of each run is saved as
+# outputs/<clip>.compare.txt, and every result with your note goes to outputs/feedback.md for A.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -122,30 +124,53 @@ run_one() {
   report="outputs/$name.compare.txt"
   want="$(expected "$name")"
   echo "=== $name ===   expected: ${want:-not in data/clips.md}"
-  # compare.sh exits with 1 when the runners differ: still show the video.
-  bash backend/dlstreamer/docker.sh bash backend/dlstreamer/compare.sh "$clip" 2>&1 | tee "$report"
-  echo "report: $report"
-  echo "video: outputs/$name.side.mp4 (left A = OpenCV, right B = DL Streamer)"
-  play "outputs/$name.side.mp4"
-  # zenity reads the text as markup: escape &, < and >.
-  SUMMARY="$(printf '%s\nExpected:  %s\n%s\n\nlogic: %s' "$name" "${want:-not in data/clips.md}" \
-    "$(grep -E '^(alerts [AB]|SAME|DIFFERENT)' "$report")" "$LOGIC" \
-    | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
+  if [ "$COMPARE" = 1 ]; then
+    # Both runners + side-by-side video. compare.sh exits with 1 when they differ: go on anyway.
+    bash backend/dlstreamer/docker.sh bash backend/dlstreamer/compare.sh "$clip" 2>&1 | tee "$report"
+    video="outputs/$name.side.mp4"
+  else
+    # Fast: only DL Streamer, the pipeline the jury sees.
+    bash backend/dlstreamer/docker.sh bash backend/dlstreamer/pipeline.sh "$clip" outputs/gst 2>&1 | tee "$report"
+    video="outputs/gst/$name.mp4"
+  fi
+  python3 backend/dlstreamer/vs_labels.py "outputs/gst/$name.debug.jsonl" 2>&1 | tee -a "$report"
+  echo "report: $report   video: $video"
+  play "$video"
+  RESULT="$(printf '%s   (logic %s)\nExpected:  %s\n%s\n%s' "$name" "${LOGIC%%,*}" "${want:-not in data/clips.md}" \
+    "$(grep -E '^(DL Streamer: |alerts [AB]|SAME|DIFFERENT)' "$report")" \
+    "$(sed -n '/^ours:/,$p' "$report")")"
+}
+
+# Keeps every result + your note in outputs/feedback.md: send that file to A.
+note_result() {
+  local note="$1"
+  {
+    echo "## $(date '+%d.%m %H:%M')  $RESULT" | sed '2,$s/^/    /'
+    [ -n "$note" ] && echo "    NOTE: $note"
+    echo
+  } >> outputs/feedback.md
 }
 
 # Always test the newest code of this branch (A's logic arrives here through main).
 git pull --ff-only -q 2>/dev/null || echo "git pull failed: testing the code already on this laptop" >&2
 LOGIC="$(git log -1 --date=format:'%d.%m %H:%M' --format='%h, %cd: %s' -- ai config)"
 echo "logic (ai/ + config/): $LOGIC"
+COMPARE="$(grep -s '^EVD_TRY_COMPARE=' .env | cut -d= -f2-)"
+COMPARE="${COMPARE:-0}"
+EVD_OVERLAY="$(grep -s '^EVD_OVERLAY=' .env | cut -d= -f2-)"
+export EVD_OVERLAY
 
 if [ $# -gt 0 ]; then
-  clip="$(fetch "$1" "")" && run_one "$clip"
+  clip="$(fetch "$1" "")" || exit 1
+  run_one "$clip"
+  note_result ""
   exit
 fi
 
 # What the annotated videos show (read by backend/app/overlay.py). Asked once, remembered in .env.
 overlay_options() {
-  local saved on suspect=FALSE idle=FALSE lightbar=TRUE chosen rc min=30
+  local saved on suspect=FALSE idle=FALSE lightbar=TRUE compare=FALSE chosen rc min=30
+  [ "$COMPARE" = 1 ] && compare=TRUE
   saved="$(grep -s '^EVD_OVERLAY=' .env | cut -d= -f2-)"
   if [ -n "$saved" ]; then
     [[ ",$saved," == *",suspect=1,"* ]] && suspect=TRUE
@@ -155,18 +180,20 @@ overlay_options() {
     [ -n "$on" ] && min="$(awk -v v="$on" 'BEGIN {printf "%d", v * 100}')"
   fi
   if has_window; then
-    chosen="$(zenity --list --checklist --title="What to draw on the videos" --width=650 --height=300 \
+    chosen="$(zenity --list --checklist --title="Options" --width=700 --height=330 \
       --text="Red EMERGENCY boxes are always drawn. Switch the rest on or off:" \
       --column="On" --column="key" --column="What" --hide-column=2 --print-column=2 --separator=, \
       "$suspect" suspect "SUSPECT boxes (amber: maybe a flashing light, not yet confirmed)" \
       "$idle" idle "Grey boxes on every vehicle the detector sees" \
-      "$lightbar" lightbar "Lightbar box (cyan) and the light pulse graph" 2>/dev/null)"
+      "$lightbar" lightbar "Lightbar box (cyan) and the light pulse graph" \
+      "$compare" compare "Also run the OpenCV version and compare (about 2x slower)" 2>/dev/null)"
     rc=$?
     if [ $rc -eq 0 ]; then
-      suspect=FALSE; idle=FALSE; lightbar=FALSE
+      suspect=FALSE; idle=FALSE; lightbar=FALSE; compare=FALSE
       [[ ",$chosen," == *",suspect,"* ]] && suspect=TRUE
       [[ ",$chosen," == *",idle,"* ]] && idle=TRUE
       [[ ",$chosen," == *",lightbar,"* ]] && lightbar=TRUE
+      [[ ",$chosen," == *",compare,"* ]] && compare=TRUE
       if [ "$suspect" = TRUE ]; then
         min="$(zenity --scale --title="SUSPECT boxes" --text="Draw SUSPECT boxes from this certainty (%):" \
           --min-value=0 --max-value=100 --step=5 --value="$min" 2>/dev/null || echo "$min")"
@@ -174,9 +201,11 @@ overlay_options() {
     fi
   fi
   EVD_OVERLAY="suspect=$([ $suspect = TRUE ] && echo 1 || echo 0),suspect_min=$(awk -v v="$min" 'BEGIN {printf "%.2f", v / 100}'),idle=$([ $idle = TRUE ] && echo 1 || echo 0),lightbar=$([ $lightbar = TRUE ] && echo 1 || echo 0)"
+  COMPARE="$([ $compare = TRUE ] && echo 1 || echo 0)"
   export EVD_OVERLAY
-  { grep -sv '^EVD_OVERLAY=' .env; echo "EVD_OVERLAY=$EVD_OVERLAY"; } > .env.tmp && mv .env.tmp .env
-  echo "overlay: $EVD_OVERLAY"
+  { grep -sv '^EVD_OVERLAY=\|^EVD_TRY_COMPARE=' .env; echo "EVD_OVERLAY=$EVD_OVERLAY"; echo "EVD_TRY_COMPARE=$COMPARE"; } \
+    > .env.tmp && mv .env.tmp .env
+  echo "overlay: $EVD_OVERLAY   compare with OpenCV: $COMPARE"
 }
 
 overlay_options
@@ -186,14 +215,23 @@ while true; do
   [ -n "$choice" ] || break
   [ "$choice" = "$OTHER" ] && { choice="$(pick_file)"; [ -n "$choice" ] || continue; }
   clip="$(fetch "$choice" "$URL")" || continue
-  SUMMARY=""
+  RESULT=""
   run_one "$clip"
   if has_window; then
-    zenity --question --width=600 --title="Result" --ok-label="Next clip" --cancel-label="Quit" \
-      --text="$SUMMARY" 2>/dev/null || break
+    # zenity reads the text as markup: escape &, < and >.
+    note="$(zenity --entry --width=750 --title="Result" --ok-label="Save + next clip" --cancel-label="Quit (result saved, note not)" \
+      --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")
+
+What did you see? (optional, goes to outputs/feedback.md for A)" 2>/dev/null)"
+    rc=$?
+    note_result "$note"
+    [ $rc -eq 0 ] || break
   else
-    echo "$SUMMARY"
+    echo "$RESULT"
+    read -r -p "What did you see? (optional, for A): " note
+    note_result "$note"
     read -r -p "Next clip? [y/N] " again
     [ "$again" = "y" ] || break
   fi
 done
+echo "All results and notes: outputs/feedback.md (send it to A)"

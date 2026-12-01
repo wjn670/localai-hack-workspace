@@ -6,6 +6,7 @@ our overlay into the frame, and writes both JSONL files.
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 import traceback
@@ -87,7 +88,7 @@ class GvaDetector:
 class EvdBridge:
     def __init__(self, out_dir: str = "outputs", clip: str = "clip", config: str = None,
                  detector_device: str = "GPU", draw: bool = True):
-        self.cfg = load_config(config)
+        self.cfg = load_config(config or os.environ.get("EVD_CONFIG") or None)  # EVD_CONFIG: extra settings file
         self.detector = GvaDetector(self.cfg, detector_device)
         # The optional emergency-vehicle model runs like in run_dev (OpenVINO on the frame); None if missing.
         self.pipeline = Pipeline(self.cfg, detector=self.detector, type_detector=load_type_detector(self.cfg))

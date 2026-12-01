@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T16:38:05.234451+00:00",
+  "generated_at": "2026-12-01T16:44:43.087189+00:00",
   "outputs_dir": "results/dlstreamer",
   "labels_csv": "data/labels.csv",
   "scored_clips": 2,
@@ -84,7 +84,7 @@
       "trap_clips_total": 0,
       "trap_clips_false_alarm": 0,
       "lightbar_rate": 0.9994,
-      "mean_fps": 31.5
+      "mean_fps": 30.9
     },
     "all": {
       "split": "all",
@@ -106,7 +106,7 @@
       "trap_clips_total": 0,
       "trap_clips_false_alarm": 0,
       "lightbar_rate": 0.9913,
-      "mean_fps": 35.9
+      "mean_fps": 35.5
     }
   },
   "per_clip": [
@@ -188,7 +188,7 @@
       "is_trap_clip": false,
       "trap_false_alarm": false,
       "lightbar_rate": 0.9994,
-      "mean_fps": 31.5
+      "mean_fps": 30.9
     }
   ]
 }

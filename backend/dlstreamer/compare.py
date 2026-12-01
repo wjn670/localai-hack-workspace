@@ -45,6 +45,13 @@ def main() -> int:
     print("different vehicles (count or IoU < %.1f): %d %s" % (MIN_IOU, len(boxes), boxes[:10]))
     same = bool(a) and len(a) == len(b) and not flags and not boxes
     print("SAME" if same else "DIFFERENT")
+    if not same and (flags or boxes):
+        first = min(flags[:1] + boxes[:1])
+        print("\nframes around the first difference (%d):" % first)
+        for i in range(max(first - 1, 0), min(first + 3, len(a), len(b))):
+            for name, row in (("A", a[i]), ("B", b[i])):
+                print(" %d %s alert=%s %s" % (i, name, row["emergency_active"],
+                                             json.dumps(row["vehicles"], separators=(",", ":"))))
     return 0 if same else 1
 
 

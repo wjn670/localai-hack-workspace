@@ -14,6 +14,7 @@ detector:
   type_model: ai/models/ev_v6_openvino_model/ev_v6.xml
   type_device: NPU        # Intel laptop: iGPU detects vehicles, NPU recognises emergency vehicles, CPU reads flashes (falls back to CPU elsewhere)
   type_conf: 0.25
+  type_adds_vehicles: false  # true: a box only the emergency-vehicle model found becomes a vehicle too (measured worse)
   type_every: 2           # run it every N frames
   type_memory_s: 1.5      # a vehicle keeps its recognised type this long
 

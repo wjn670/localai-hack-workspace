@@ -9,6 +9,7 @@
 # C's and D's marks (backend/check_marks.py): real vehicles kept, false alerts left, FPS.
 # Missing videos are downloaded from the team share (link in .env, asked once).
 # Results: outputs/check/<logic>/{before,after}/ and report.txt; runs already done are skipped.
+# The table also shows the previous check (an older logic version) as its first row.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -56,7 +57,10 @@ for clip in "${CLIPS[@]}"; do
   done
 done
 
-bash backend/dlstreamer/docker.sh python3 backend/check_marks.py "$OUT/before" "$OUT/after" --marks "$OUT/marks" \
-  | tee "$OUT/report.txt"
+# The previous check (another logic version) is shown first, so the table also shows what changed since.
+PREVIOUS="$(ls -dt outputs/check/*/after 2>/dev/null | grep -v "^$OUT/" | head -1)"
+bash backend/dlstreamer/docker.sh python3 backend/check_marks.py $PREVIOUS "$OUT/before" "$OUT/after" \
+  --marks "$OUT/marks" | tee "$OUT/report.txt"
+[ -n "$PREVIOUS" ] && echo "first row = the previous check ($PREVIOUS)"
 echo
 echo "report: $OUT/report.txt   videos: $OUT/after/<clip>.mp4"

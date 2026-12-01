@@ -26,7 +26,7 @@ Story and psychology for everyone: `team/STORY.md`.
 |---|---|---|---|---|
 | 0.1 | Backbone: `ai/evd`, `backend/app`, `run_dev.py`, config, naive flash, spec+debug JSONL, overlay | A (Fable) | done | `python backend/run_dev.py clip.mp4` writes H.264 MP4 + 2 JSONL files with line count = frame count |
 | 0.2 | DL Streamer env on the Intel laptop (or WSL2 Docker first), check `gst-inspect-1.0 gvadetect gvapython` | B | done | a sample DL Streamer pipeline runs on CPU and GPU |
-| 0.3 | Mock outputs (`frontend/mock/`) + labeling tool | C | todo | D can label a clip and save CSV rows |
+| 0.3 | Mock outputs (`frontend/mock/`) + labeling tool | C | done | D can label a clip and save CSV rows |
 | 0.4 | 15-20 clips in Drive, listed in `data/clips.md` with expected result | D | done (36 H.264 MP4 clips in Nextcloud `/clips/` + listed in `data/clips.md`: 24 tune / 12 test) | list includes day, night, far, fisheye, blue-only, red/white, all traps |
 | 0.5 | Answer the open questions below | B | todo | all checked |
 
@@ -38,7 +38,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | 1.3 | DL Streamer pipeline calling `ai/evd` via `gvapython`, FPS overlay, H.264 out | B | doing (runs on GPU ~110-130 FPS; alerts close to run_dev on 2 clips, not identical; testing more clips with backend/dlstreamer/try.sh) | same JSONL as `run_dev.py` on one clip |
 | 1.4 | `./run.sh <mp4>` on the Intel laptop, never crashes on a bad frame | B | doing (run.sh = DL Streamer in our container, any video/output folder, falls back to OpenCV; to run on 3 clips) | runs on 3 different clips |
 | 1.5 | Labels for all clips, tune/test split | D | done (38 clips in `data/labels.csv` + `data/labels/<clip>.json`: 26 tune / 12 locked test) | `data/labels.csv` complete |
-| 1.6 | `eval/score.py`: F1, FPR, TTAL per clip and total, tune vs test | C | todo | prints a table for 3 clips |
+| 1.6 | `eval/score.py`: F1, FPR, TTAL per clip and total, tune vs test | C | done | prints a table for 3 clips (CLI + static app eval/app/index.html) |
 | 1.7 | Demo viewer v1: video + JSON timeline + alert bar | C | todo | plays a mock and a real output |
 
 ## Gate 2: quality + innovation (H8-H16)

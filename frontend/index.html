@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini test</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --ink-secondary: #334155;
+      --border: #cbd5e1;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: #eff6ff;
+      --error-bg: #fef2f2;
+      --error-border: #b91c1c;
+      --error-ink: #991b1b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 18px;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 32px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .local-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .local-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .metrics {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    main {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 32px 40px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    h1 {
+      font-size: 36px;
+      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: var(--ink-secondary);
+      margin-top: 8px;
+      max-width: 68ch;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 600;
+      padding: 12px 24px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border: 2px solid var(--accent);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 2px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--ink);
+    }
+
+    .output-panel {
+      min-height: 180px;
+      padding: 24px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      transition: border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .output-panel[data-state="error"] {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+    }
+
+    .state-label {
+      font-size: 15px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+      margin-bottom: 12px;
+    }
+
+    .output-panel[data-state="error"] .state-label {
+      color: var(--error-ink);
+    }
+
+    .output-text {
+      color: var(--ink);
+      max-width: 70ch;
+    }
+
+    .skeleton-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .skeleton-line {
+      height: 18px;
+      border-radius: 4px;
+      background: var(--border);
+      opacity: 0.65;
+    }
+
+    .skeleton-line.wide { width: 92%; }
+    .skeleton-line.mid { width: 76%; }
+    .skeleton-line.short { width: 48%; }
+
+    .error-actions {
+      margin-top: 16px;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Local AI Workspace</div>
+    <div class="status-strip">
+      <div class="local-badge" aria-live="polite">
+        <span class="local-dot" aria-hidden="true"></span>
+        <span>Running on this laptop &middot; 0 bytes sent</span>
+      </div>
+      <div class="metrics" id="metrics">Idle &middot; 0 ms &middot; 0 tok/s</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Gemini test</h1>
+        <p class="subtitle">
+          Frontend lane setup verification for the 1280&times;720 stage layout, local status badge, and word-by-word streaming states.
+        </p>
+      </div>
+
+      <div class="controls">
+        <button class="btn-primary" id="run-btn" type="button">Run local check</button>
+        <button class="btn-secondary" id="error-btn" type="button">Preview error state</button>
+        <button class="btn-secondary" id="reset-btn" type="button">Reset</button>
+      </div>
+
+      <div class="output-panel" id="output-panel" data-state="empty" aria-live="polite">
+        <div class="state-label" id="state-label">Ready</div>
+        <p class="output-text" id="output-text">
+          Select "Run local check" to stream a local mock response and verify response timing without sending data off this machine.
+        </p>
+
+        <div class="skeleton-group hidden" id="skeleton" aria-hidden="true">
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line mid"></div>
+          <div class="skeleton-line short"></div>
+        </div>
+
+        <div class="error-actions hidden" id="error-actions">
+          <button class="btn-primary" id="retry-btn" type="button">Retry local check</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLE_RESPONSE =
+      "Local frontend check passed. The interface is styled for a 1280x720 projector with 18px body text, 36px heading contrast, a single accent colour, and zero external network calls. Ready to connect to the local backend contract in SPEC.md.";
+
+    const panel = document.getElementById("output-panel");
+    const stateLabel = document.getElementById("state-label");
+    const outputText = document.getElementById("output-text");
+    const skeleton = document.getElementById("skeleton");
+    const errorActions = document.getElementById("error-actions");
+    const metrics = document.getElementById("metrics");
+    const runBtn = document.getElementById("run-btn");
+    const errorBtn = document.getElementById("error-btn");
+    const resetBtn = document.getElementById("reset-btn");
+    const retryBtn = document.getElementById("retry-btn");
+
+    let activeTimer = null;
+
+    function clearTimers() {
+      if (activeTimer !== null) {
+        clearTimeout(activeTimer);
+        activeTimer = null;
+      }
+    }
+
+    function setEmptyState() {
+      clearTimers();
+      panel.dataset.state = "empty";
+      stateLabel.textContent = "Ready";
+      outputText.textContent =
+        'Select "Run local check" to stream a local mock response and verify response timing without sending data off this machine.';
+      skeleton.classList.add("hidden");
+      errorActions.classList.add("hidden");
+      metrics.textContent = "Idle \u00b7 0 ms \u00b7 0 tok/s";
+      runBtn.disabled = false;
+    }
+
+    function runMockStream() {
+      clearTimers();
+      panel.dataset.state = "loading";
+      stateLabel.textContent = "Preparing local model";
+      outputText.textContent = "Warming up mock response stream on this laptop...";
+      skeleton.classList.remove("hidden");
+      errorActions.classList.add("hidden");
+      runBtn.disabled = true;
+
+      const startTime = performance.now();
+      metrics.textContent = "Loading \u00b7 0 ms \u00b7 0 tok/s";
+
+      activeTimer = setTimeout(() => {
+        const words = SAMPLE_RESPONSE.split(" ");
+        let index = 0;
+
+        panel.dataset.state = "answer";
+        stateLabel.textContent = "Streaming local answer";
+        skeleton.classList.add("hidden");
+        outputText.textContent = "";
+
+        function pushWord() {
+          if (index >= words.length) {
+            const elapsedMs = Math.max(1, Math.round(performance.now() - startTime));
+            const tokPerSec = ((words.length * 1.3) / (elapsedMs / 1000)).toFixed(1);
+            stateLabel.textContent = "Answer complete";
+            metrics.textContent = `${elapsedMs} ms \u00b7 ${tokPerSec} tok/s`;
+            runBtn.disabled = false;
+            activeTimer = null;
+            return;
+          }
+
+          outputText.textContent += (index === 0 ? "" : " ") + words[index];
+          index += 1;
+
+          const elapsedMs = Math.max(1, Math.round(performance.now() - startTime));
+          const tokPerSec = ((index * 1.3) / (elapsedMs / 1000)).toFixed(1);
+          metrics.textContent = `${elapsedMs} ms \u00b7 ${tokPerSec} tok/s`;
+
+          activeTimer = setTimeout(pushWord, 45);
+        }
+
+        pushWord();
+      }, 220);
+    }
+
+    function setErrorState() {
+      clearTimers();
+      panel.dataset.state = "error";
+      stateLabel.textContent = "Local model unavailable";
+      outputText.textContent =
+        "Could not reach the local inference service on this laptop. Confirm the local runtime is running, then try again.";
+      skeleton.classList.add("hidden");
+      errorActions.classList.remove("hidden");
+      metrics.textContent = "Stopped \u00b7 0 bytes sent";
+      runBtn.disabled = false;
+    }
+
+    runBtn.addEventListener("click", runMockStream);
+    retryBtn.addEventListener("click", runMockStream);
+    errorBtn.addEventListener("click", setErrorState);
+    resetBtn.addEventListener("click", setEmptyState);
+  </script>
+</body>
+</html>

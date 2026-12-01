@@ -36,11 +36,13 @@ LOCAL = ROOT / "outputs" / "label"  # not in git: downloads of A's results and y
 SHARES = {
     "C": ["day_uk_ambulance_overtake", "trap_night_billboards", "trap_hazard_lights", "still_ambulance_shoulder",
           "snow_ambulance_yielding", "fisheye_ny_ems", "night_medicwest_oncoming", "lowq_russia_pedestrian",
-          "trap_recovery_truck_roadworks", "trap_ambulance_lights_off"],
+          "trap_recovery_truck_roadworks", "trap_ambulance_lights_off",
+          "us_preemption_traffic_signal", "us_chp_highway_pullover"],
     "D": ["still_dallas_police_roadside", "trap_brakelights_roadworks", "day_au_fire_engine",
           "night_ambulance_trafficjam", "pl_straz_pozarna_czolowka", "trap_school_bus_red_lights",
           "pl_przepuszczanie_karetki", "pl_nieprzepuszczenie_karetki", "us_firetruck_lights_no_siren",
-          "trap_seattle_dark_tunnel", "trap_flashing_yellow_turn"],
+          "trap_seattle_dark_tunnel", "trap_flashing_yellow_turn",
+          "uk_red_light_emergency", "pl_policja_nieoznakowane_bmw"],
 }
 
 

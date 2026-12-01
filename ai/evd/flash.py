@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Deque, List, Optional, Tuple
+from typing import Deque, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -48,6 +48,10 @@ class FlashFeatures:
     pulse: float = 0.0  # pulsing red+blue light right now (the viewer plots this)
     lightbar_box: Optional[Box] = None
     reason: str = "no light activity"
+    # For inspection (ai/tools/inspect.py), not used by the decision:
+    roi: Optional[Tuple[int, int, int, int]] = None  # analysed region in frame pixels
+    cells: Optional[np.ndarray] = None  # pulsing red+blue light per grid cell, latest frame
+    series: Dict[str, np.ndarray] = field(default_factory=dict)  # t, red, blue, left, right over the window
 
 
 @dataclass
@@ -177,6 +181,7 @@ class FlashAnalyzer:
         if roi is None:
             f.reason = "vehicle too small or outside the frame"
             return f
+        f.roi = roi
         norm = 1.0
         if c["normalize_by_global_brightness"]:
             norm = 1.0 / max(global_brightness, c["global_brightness_floor"])
@@ -228,6 +233,8 @@ class FlashAnalyzer:
         best, best_series = max(channels, key=lambda ks: (strength(ks[0]), ks[0].amplitude))
         f.amplitude, f.transitions, f.hz = best.amplitude, best.transitions, best.hz
         f.pulse = float(best_series[-1])  # the viewer plots the strongest pulsing channel
+        f.cells = emergency[-1]
+        f.series = {"t": ts, "red": red_series, "blue": blue_series, "left": left_series, "right": right_series}
 
         # Left/right or red/blue taking turns is typical for a lightbar, never for shadows.
         for (a, a_series), (b, b_series) in (((left, left_series), (right, right_series)),

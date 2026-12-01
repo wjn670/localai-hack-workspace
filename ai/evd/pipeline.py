@@ -23,6 +23,7 @@ class _TrackState:
         self.fusion = TrackFusion(cfg["fusion"])
         self.motion = MotionEstimator(cfg["motion"]["window_s"], cfg["motion"]["min_span_s"],
                                       cfg["motion"]["rate"])
+        self.last = None  # last FlashFeatures, for inspection
 
 
 class Pipeline:
@@ -40,6 +41,10 @@ class Pipeline:
         self._last_det_frame = -10 ** 9
         self._last_t: Optional[float] = None
         self._alert = False
+
+    def flash_details(self) -> Dict[int, object]:
+        """Last flash analysis per track ID (region, pulsing cells, signals). For debugging tools."""
+        return {tid: st.last for tid, st in self._states.items() if st.last is not None}
 
     def _time(self, t: Optional[float]) -> float:
         step = 1.0 / self.cfg["runtime"]["fallback_fps"]
@@ -83,6 +88,7 @@ class Pipeline:
             if rank < cfg["fusion"]["max_tracks"]:
                 st = self._states.setdefault(tr.id, _TrackState(cfg))
                 flash = st.flash.update(frame_bgr, tr.box, t, brightness)
+                st.last = flash
                 state, certainty = st.fusion.update(flash, tr.score, t)
                 vehicle.state, vehicle.confidence = state, certainty
                 vehicle.flash_score, vehicle.flash_hz = flash.score, flash.hz

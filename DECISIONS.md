@@ -15,3 +15,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 13:40  A  Synthetic clips (ai/tools/make_synthetic.py) with known answer + replayed boxes = tests without data. Real clips still needed for tuning.
 13:40  A  OpenVINO yolo11n model committed (5 MB) so B and C can run without installing torch. Tagged model_type yolo_v11 for gvadetect.
 14:30  B  Intel laptop is Ubuntu 26.04 + Python 3.14.4 with GPU/NPU drivers; install DL Streamer from Intel apt repos (backend/dlstreamer/install.sh), Docker image as fallback.
+14:45  B  Intel apt repo for DL Streamer on Ubuntu 26 returns 403: use the Docker image intel/dlstreamer:2026.2.0-ubuntu24 (final release, not an rc).

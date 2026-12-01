@@ -20,3 +20,4 @@ Examples:
 13:40  A  [number]  Synthetic only (not real footage): alert 0.27-0.40 s after the first flash, day and night, 15-60 fps; 0 false alarms on turn signal, brake lights, lights-off ambulance, billboard
 13:40  A  [number]  Mac CPU, YOLO11n FP16 + our logic + H.264 encode, 1280x720: ~64 FPS whole pipeline. Intel laptop numbers come from B
 13:40  A  [wow]  Overlay: "EMERGENCY 97% | 4.1 Hz blue/red | approaching", cyan LIGHTBAR box, live light-pulse graph, FPS + device
+14:48  D  [number]  Benchmark dataset in shared cloud drive: 36 real-world dashcam clips (24 tune, 12 locked test) spanning 7+ countries, day/night/rain/snow/fisheye, and 13 hard-negative traps (lights-off EVs, school bus red stop lights, amber snowplow, hazards, tunnel lights, billboards)

@@ -17,7 +17,7 @@ id_ed25519*
 *.avi
 *.mkv
 outputs/
-ai/models/*.bin
+data/synthetic/
 ai/models/*.pt
 runs/
 !frontend/mock/*.mp4

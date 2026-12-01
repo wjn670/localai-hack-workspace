@@ -3,6 +3,11 @@
 You own the brain: detector, flash analysis, fusion. This is ~50 of the 100 points
 (innovation 35 + lightbar 15) and most of the KPIs.
 
+## Backbone: DONE (on main). What's next for A is "After the backbone" below.
+Known limits to work on: release takes ~1.3 s after the lights stop (`max_gap_s`, `hold_s`);
+red-only lights on a red body rely on `noise_rel`; untested on real footage, fisheye, rain, glare.
+Tune with: `python backend/run_dev.py clip.mp4 --no-video` + C's `eval/score.py`.
+
 ## First: the backbone (one Fable/Opus session, on `main`, before others branch)
 Goal: a small, clean skeleton that runs end to end, so every lane has something real to improve.
 Not the whole project. Build exactly this (layout in SPEC.md section 7):

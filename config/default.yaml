@@ -1,0 +1,82 @@
+# Every threshold lives here. Tune on the "tune" clips only (data/labels.csv), never on "test".
+# Times are in seconds and use the video's real timestamps, so nothing depends on the FPS.
+
+detector:
+  model: ai/models/yolo11n_openvino_model/yolo11n.xml   # relative to the repo root
+  device: AUTO            # AUTO = GPU (iGPU) when present, else CPU. Or CPU / GPU / NPU.
+  conf: 0.25              # minimum detection score
+  iou: 0.5                # NMS overlap (class-agnostic: one box per vehicle)
+  class_ids: [2, 3, 5, 7] # COCO car, motorcycle, bus, truck. null = keep every class (fine-tuned model)
+  every_idle: 2           # run the detector every N frames while nothing is suspected
+  every_active: 1         # ...and every frame once something is suspected or confirmed
+  min_box_px: 8           # ignore boxes smaller than this (keep low: far vehicles are tiny)
+
+tracker:
+  iou_match: 0.25         # minimum overlap to keep the same ID
+  center_match: 0.6       # fallback for tiny boxes: centre distance / box size
+  max_age_s: 1.0          # keep a lost track this long (flashing lights can blind the detector)
+  smooth: 0.6             # 0 = no smoothing, 1 = frozen box
+
+flash:
+  # Region of interest, relative to the vehicle box
+  roi_top_fraction: 0.6   # analyse the top part of the box
+  roi_expand_up: 0.12     # lightbars sit above the roof line of the box
+  roi_expand_side: 0.04
+  roi_max_px: 192         # longest ROI side after downscale (speed)
+  grid: [32, 16]          # pulse map resolution (width, height) in vehicle coordinates
+
+  # Colour masks (OpenCV HSV: H 0-179, S and V 0-255)
+  s_min: 90
+  v_min: 120
+  soft: 40                # S and V fade in over this range above their minimum (less flicker)
+  red_h: [172, 8]         # wraps around 0
+  amber_h: [9, 32]
+  blue_h: [95, 135]
+  normalize_by_global_brightness: true
+  global_brightness_floor: 0.15
+
+  # Temporal analysis
+  window_s: 1.2           # how much history is analysed
+  min_span_s: 0.2         # need at least this much history
+  cell_rise_rel: 0.15     # a grid cell pulses only if it rises this far above its own steady level
+  cell_floor: 0.01        # ...plus this much (sensor noise in dark cells)
+  amp_min: 0.004          # minimum on/off swing of the pulsing light (share of the ROI)
+  amp_full: 0.03          # swing that counts as full strength
+  min_depth: 0.5          # a flash must drop by this share of its peak between pulses
+  noise_rel: 0.06         # the swing must exceed this share of the vehicle's steady colour
+                          # (a painted stripe shimmers ~3% when the box jitters, real flashes 13-18%)
+  hysteresis: 0.2         # on/off band around the midpoint, as a share of the swing
+  min_hz: 2.0             # turn signals and hazards blink at 1-2 Hz; emergency lights are faster
+  max_hz: 13.0
+  min_transitions: 3      # on-off-on = confirmed. Lower = faster alert, more false alarms
+  full_transitions: 6     # transitions that count as full strength
+  max_gap_s: 0.6          # no on/off change for this long = not flashing any more
+  amber_dominance: 1.5    # amber swing this many times the red/blue swing = turn signal, reject
+
+  # Lightbar box (pixels that actually pulse)
+  cell_rel: 0.35          # a cell pulses if its swing is this share of the strongest cell
+  cell_amp_min: 0.02
+  lightbar_smooth: 0.5
+
+fusion:
+  w_flash: 0.75           # certainty = w_flash * flash score + w_det * detector score
+  w_det: 0.25
+  alternation_bonus: 0.15 # left/right or red/blue alternating
+  suspect_timeout_s: 1.0  # SUSPECT falls back to NONE without new evidence
+  confirm_grace_s: 0.15   # CONFIRMED -> HOLD after this long without evidence
+  hold_s: 0.5             # HOLD -> NONE after this long (stops flicker)
+  certainty_up: 0.5       # smoothing: fast up...
+  certainty_down: 0.15    # ...slow down
+  max_tracks: 12          # analyse at most this many vehicles per frame (largest first)
+
+motion:
+  window_s: 1.5
+  min_span_s: 0.5
+  rate: 0.15              # box area growth per second: above = approaching, below minus = receding
+
+overlay:
+  draw_idle_tracks: true  # thin grey boxes on vehicles that are not emergencies
+  sparkline: true
+
+runtime:
+  fallback_fps: 30.0      # only used when the video has no usable timestamps

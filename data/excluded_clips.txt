@@ -1,0 +1,4 @@
+# Clips that must never be used for tuning or scoring. One name per line, then " # reason".
+us_minneapolis_code3 # ambulance drives through, but labels disagree (no event vs alert); Wiktor excluded it 2026-12-01
+us_chp_highway_pullover # clips.md says ALERT (CHP turns on red/blue), label file says no event; excluded until D rechecks (2026-12-01)
+pl_policja_nieoznakowane_bmw # clips.md says ALERT (unmarked BMW, blue strobes), label file says no event; excluded until D rechecks (2026-12-01)

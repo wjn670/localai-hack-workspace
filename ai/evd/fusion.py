@@ -3,6 +3,9 @@
     NONE -> SUSPECT (first flash) -> CONFIRMED (full on/off cycles) -> HOLD (evidence paused) -> NONE
 
 The alert switches on fast and off slowly, so the output never flickers.
+
+With `evidence_counter` on, a vehicle is only reported once its lamps have flashed for a while
+(EvidenceCounter): real beacons keep flashing for seconds, most false ones come in short bursts.
 """
 from __future__ import annotations
 
@@ -60,3 +63,38 @@ class TrackFusion:
         if state != self.state:
             self.state = state
             self._since = t
+
+
+class EvidenceCounter:
+    """Seconds of evidence that this vehicle carries a flashing beacon. One per tracked vehicle.
+
+    Fills while the vehicle passes the report gate, weighted by what its lamps look like (a big
+    lamp group counts more, a small glint or a red-only light less), and drains slowly otherwise,
+    so a real beacon survives short dropouts (blocked view, a missed detection). The vehicle is
+    reported from `evidence_on_s` and stays reported until the level falls below `evidence_off_s`.
+    Measured on the tune clips with honest per-vehicle truth (team/A_research_for_B.md).
+    """
+
+    def __init__(self, cfg: dict):
+        self.c = cfg
+        self.level = 0.0
+        self.on = False
+
+    def update(self, passed: bool, lf: dict, colors: list, dt: float) -> bool:
+        c = self.c
+        if passed:
+            big = lf.get("area", 0.0) >= c["evidence_big_lamp_area"]
+            weight = c["evidence_big_lamp_weight"] if big else c["evidence_small_lamp_weight"]
+            if colors == ["red"]:
+                weight *= c["evidence_red_only_weight"]
+            self.level = min(self.level + weight * dt, c["evidence_cap_s"])
+        else:
+            self.level = max(self.level - c["evidence_drain"] * dt, 0.0)
+        if self.level >= c["evidence_on_s"]:
+            self.on = True
+        elif self.level < c["evidence_off_s"]:
+            self.on = False
+        return self.on
+
+    def reset(self) -> None:
+        self.level, self.on = 0.0, False

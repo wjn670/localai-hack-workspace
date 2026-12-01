@@ -2,7 +2,7 @@
 # Times are in seconds and use the video's real timestamps, so nothing depends on the FPS.
 
 detector:
-  model: ai/models/yolo11n_openvino_model/yolo11n.xml   # relative to the repo root
+  model: ai/models/yolo11n_960_int8_openvino_model/yolo11n_960_int8.xml   # 960 px finds ~2x more far vehicles; INT8 is fast on Intel iGPU/NPU
   device: AUTO            # AUTO = GPU (iGPU) when present, else CPU. Or CPU / GPU / NPU.
   conf: 0.25              # minimum detection score
   iou: 0.5                # NMS overlap (class-agnostic: one box per vehicle)
@@ -12,7 +12,7 @@ detector:
   min_box_px: 8           # ignore boxes smaller than this (keep low: far vehicles are tiny)
   # Emergency-vehicle model (our fine-tuned YOLO). Missing file = switched off.
   type_model: ai/models/ev_v6_openvino_model/ev_v6.xml
-  type_device: AUTO       # on the Intel laptop: NPU, so each chip has a job
+  type_device: NPU        # Intel laptop: iGPU detects vehicles, NPU recognises emergency vehicles, CPU reads flashes (falls back to CPU elsewhere)
   type_conf: 0.25
   type_every: 2           # run it every N frames
   type_memory_s: 1.5      # a vehicle keeps its recognised type this long
@@ -66,6 +66,13 @@ flash:
   max_hz: 13.0
   max_gap_s: 0.6          # no on/off change for this long = not flashing any more
   amber_dominance: 1.2    # flashing amber this much brighter than red/blue = turn signal, reject
+  max_lamp_drift: 0.6     # lit spot moving faster than this (region widths/s) is not this vehicle's lamp
+  drift_min_span_s: 0.8   # ...measured over at least this long (several flash cycles, so left/right alternation averages out)
+  # Crop stabilisation: move the region back by the box's wobble against the vehicle's own body
+  # (ai/evd/stabilize.py), so a steady light can't slide in and out of a cell and look like a flash.
+  stabilize: false
+  stabilize_min_conf: 0.1  # shifts matched with less confidence count as no shift
+  stabilize_decay: 0.9     # the summed shift fades by this per frame, so matching errors don't pile up
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
 
@@ -79,10 +86,23 @@ fusion:
   alternation_bonus: 0.15 # left/right or red/blue alternating
   suspect_timeout_s: 1.0  # SUSPECT falls back to NONE without new evidence
   confirm_grace_s: 0.15   # CONFIRMED -> HOLD after this long without evidence
-  hold_s: 0.5             # HOLD -> NONE after this long (stops flicker)
+  hold_s: 1.2             # HOLD -> NONE after this long: beacons get blocked or overexposed for a moment
   certainty_up: 0.5       # smoothing: fast up...
   certainty_down: 0.15    # ...slow down
   max_tracks: 12          # analyse at most this many vehicles per frame (largest first)
+  max_box_width: 0.85     # never alert on a box wider than this share of the frame: it is the
+                          # dashcam's own bonnet (review marks: no real vehicle lost; 9 = off)
+  # Evidence counter: report a vehicle only after its lamps flashed for a while (real beacons
+  # keep flashing for seconds, most false alarms are short bursts). Seconds of evidence:
+  evidence_counter: false
+  evidence_on_s: 0.5      # reported from this much evidence (0.8: caught -6 points, over the 5-point limit)...
+  evidence_off_s: 0.1     # ...until it drains below this
+  evidence_drain: 0.5     # evidence lost per second without flashing (slow: survives short dropouts)
+  evidence_cap_s: 3.0     # most evidence one vehicle can store
+  evidence_big_lamp_area: 0.1     # lamp group covering this share of the region counts as big...
+  evidence_big_lamp_weight: 1.5   # ...and fills faster
+  evidence_small_lamp_weight: 0.5 # small glints fill slower
+  evidence_red_only_weight: 0.5   # red-only light (brake/tail lights, traffic lights) fills slower
 
 motion:
   window_s: 1.5

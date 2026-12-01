@@ -18,7 +18,8 @@ Why it resists the usual traps:
   (LED flicker on camera) instead of going dark -> fail `depth_min`;
 - a steady lamp sliding between cells as the box jitters: every cell is read with
   its neighbours (3x3 max), so a shift of one cell changes nothing; a state must also
-  last `min_state_s`, so single-frame glitches never count;
+  last `min_state_s`, so single-frame glitches never count; with `stabilize` on, the
+  region is also moved back by the box's measured wobble against the vehicle's body;
 - colour that "disappears" because another light outshines it (a turn signal's glow
   turning a blue body orange): a real lamp goes off by getting darker, so the colour
   must rise and fall together with the brightness (`min_bright_corr`);
@@ -39,9 +40,11 @@ from typing import Deque, Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 
+from .stabilize import MATCH_PX, estimate_shift
+
 from .types import Box
 
-RED, BLUE, AMBER, BRIGHT = 0, 1, 2, 3  # maps: colours and brightness
+RED, BLUE, AMBER, BRIGHT, RAWV = 0, 1, 2, 3, 4  # maps: colours, brightness, raw brightness (not normalised)
 
 
 @dataclass
@@ -63,6 +66,8 @@ class FlashFeatures:
     roi: Optional[Tuple[int, int, int, int]] = None  # analysed region in frame pixels
     cells: Optional[np.ndarray] = None  # flash strength per grid cell
     series: Dict[str, np.ndarray] = field(default_factory=dict)  # t, red, blue, left, right
+    lf: Dict[str, object] = field(default_factory=dict)  # light features of the lamp group (see _features)
+    lamp_signal: Optional[np.ndarray] = None  # light of the lamp group over the window (for cross-vehicle sync)
 
 
 def light_maps(bgr: np.ndarray, c: dict) -> np.ndarray:
@@ -88,7 +93,7 @@ def light_maps(bgr: np.ndarray, c: dict) -> np.ndarray:
         w = float(c["white_core"]) * white
         red = red + np.where(near_red & ~near_blue, w, 0.0)
         blue = blue + np.where(near_blue, w, 0.0)
-    return np.stack([red, blue, amber, val / 255.0]).astype(np.float32)
+    return np.stack([red, blue, amber, val / 255.0, val / 255.0]).astype(np.float32)
 
 
 @dataclass
@@ -112,6 +117,13 @@ class FlashAnalyzer:
         self._t: Deque[float] = deque()
         self._maps: Deque[np.ndarray] = deque()  # (3, grid_h, grid_w), already 3x3-max-pooled
         self._bar: Optional[np.ndarray] = None  # smoothed lightbar, as fractions of the region
+        self._g: Deque[float] = deque()  # global frame brightness, same samples as _t
+        # Stabilisation (only with `stabilize`): last raw region at matching size, summed wobble
+        # (fractions of the region), last shift (frame pixels) and wobble per sample (grid cells).
+        self._prev_small: Optional[np.ndarray] = None
+        self._offset = np.zeros(2)
+        self._shift_px = 0.0
+        self._wobble: Deque[float] = deque()
 
     # ------------------------------------------------------------------ region
     def _roi(self, box: Box, shape: Tuple[int, ...]) -> Optional[Tuple[int, int, int, int]]:
@@ -135,7 +147,8 @@ class FlashAnalyzer:
             scale = c["roi_max_px"] / longest
             crop = cv2.resize(crop, (max(4, int(crop.shape[1] * scale)), max(3, int(crop.shape[0] * scale))),
                               interpolation=cv2.INTER_AREA)
-        maps = light_maps(crop, c) * norm
+        maps = light_maps(crop, c)
+        maps[:RAWV] *= norm  # raw brightness stays unnormalised (to find saturated lamp cores)
         h, w = maps.shape[1:]
         # Max (not mean) per cell: a small lamp keeps its full brightness instead of being averaged away.
         if h >= self.grid_h and w >= self.grid_w:
@@ -201,6 +214,107 @@ class FlashAnalyzer:
         started = bright & deep & recent & (rises >= 1)
         return _Cells(peak, depth, transitions, hz, flashing, started)
 
+    # -------------------------------------------------------------- features
+    def _features(self, series, emergency, red_x, blue_x, group, roi, box) -> Dict[str, object]:
+        """Physical description of the lamp group, for rules that tell beacons from car lights."""
+        rx1, ry1, rx2, ry2 = roi
+        bx1, by1, bx2, by2 = box
+        bw, bh = max(bx2 - bx1, 1.0), max(by2 - by1, 1.0)
+        cw, ch = (rx2 - rx1) / self.grid_w, (ry2 - ry1) / self.grid_h
+        ys, xs = np.nonzero(group)
+        lamp_y = ry1 + (ys.mean() + 0.5) * ch
+        lf: Dict[str, object] = {"rel_y": round(float((lamp_y - by1) / bh), 3),
+                                 "area": round(float(group.sum()) / ((self.grid_w - 2) * (self.grid_h - 2)), 3)}
+        # Saturated core: a real lamp burns out the sensor at its peak (raw brightness >= 0.94).
+        rawv_peak = series[:, RAWV][:, group].max(axis=0)
+        lf["core"] = round(float((rawv_peak >= 0.94).mean()), 3)
+        # Sharpness: share of samples NOT stuck between off and on.
+        sig = emergency[:, group].max(axis=1)
+        lo, hi = float(np.percentile(sig, 5)), float(np.percentile(sig, 95))
+        if hi > lo:
+            z = (sig - lo) / (hi - lo)
+            lf["sharpness"] = round(float(1.0 - ((z > 0.25) & (z < 0.75)).mean()), 3)
+        # Does it simply follow the whole scene's brightness?
+        g = np.array(self._g)
+        if g.size == sig.size and g.std() > 1e-6 and sig.std() > 1e-9:
+            lf["global_corr"] = round(float(np.corrcoef(sig, g)[0, 1]), 3)
+        # Blobs: separate lamps. Tail/brake-light pair = two red lamps, same height, either side,
+        # near the edges, lit together, below the roof line.
+        count, labels = cv2.connectedComponents(group.astype(np.uint8), connectivity=8)
+        blobs = []
+        for label in range(1, count):
+            m = labels == label
+            yy, xx = np.nonzero(m)
+            cx = rx1 + (xx.mean() + 0.5) * cw
+            cy = ry1 + (yy.mean() + 0.5) * ch
+            red_peak, blue_peak = float(red_x[:, m].max()), float(blue_x[:, m].max())
+            blobs.append({"cx": (cx - bx1) / bw, "cy": (cy - by1) / bh, "red": red_peak > 1.5 * blue_peak,
+                          "sig": emergency[:, m].max(axis=1), "size": int(m.sum())})
+        lf["blobs"] = len(blobs)
+        if len(blobs) >= 2:
+            a, b = sorted(blobs, key=lambda x: -x["size"])[:2]
+            left, right = (a, b) if a["cx"] < b["cx"] else (b, a)
+            corr = float(np.corrcoef(left["sig"], right["sig"])[0, 1]) if left["sig"].std() > 0 and right["sig"].std() > 0 else 0.0
+            lf["pair_corr"] = round(corr, 3)
+            lf["pair_dy"] = round(abs(left["cy"] - right["cy"]), 3)
+            lf["pair_taillight"] = bool(left["red"] and right["red"] and abs(left["cy"] - right["cy"]) < 0.12
+                                        and left["cx"] < 0.35 and right["cx"] > 0.65
+                                        and abs((left["cx"] + right["cx"]) / 2 - 0.5) < 0.12
+                                        and corr > 0.5 and (left["cy"] + right["cy"]) / 2 > 0.3)
+        return lf
+
+    # ----------------------------------------------------------------- drift
+    def _drift(self, emergency: np.ndarray, group: np.ndarray, ts: np.ndarray) -> float:
+        """Speed (region widths per second) at which the lit spot of the lamp group moves."""
+        ys, xs = np.nonzero(group)
+        if xs.size == 0:
+            return 0.0
+        vals = emergency[:, ys, xs]  # (samples, cells)
+        level = vals.max(axis=1)
+        on = level >= 0.5 * level.max()
+        if on.sum() < 4 or ts[on][-1] - ts[on][0] < self.c["drift_min_span_s"]:
+            return 0.0
+        w = vals[on]
+        total = np.maximum(w.sum(axis=1), 1e-9)
+        cx = (w * xs).sum(axis=1) / total / self.grid_w
+        cy = (w * ys).sum(axis=1) / total / self.grid_h
+        tt = ts[on] - ts[on][0]
+        vx = float(np.polyfit(tt, cx, 1)[0])
+        vy = float(np.polyfit(tt, cy, 1)[0])
+        return float(np.hypot(vx, vy))
+
+    # ------------------------------------------------------------ stabilise
+    def _stabilized(self, frame_bgr: np.ndarray, roi: Tuple[int, int, int, int]) -> Tuple[int, int, int, int]:
+        """The region moved back by the box's wobble, so the vehicle's body stays put in the grid.
+
+        The wobble between this frame and the last is matched on the vehicle's body
+        (stabilize.estimate_shift), summed up and faded by `stabilize_decay` per frame: quick
+        jitter is undone, while a slow change of the box (the vehicle turning, coming closer)
+        is followed. Moving the region instead of the pixels costs nothing extra."""
+        c = self.c
+        rx1, ry1, rx2, ry2 = roi
+        w, h = rx2 - rx1, ry2 - ry1
+        scale = min(1.0, MATCH_PX / max(w, h))
+        size = (max(1, round(w * scale)), max(1, round(h * scale)))
+        if self._prev_small is not None:
+            size = (self._prev_small.shape[1], self._prev_small.shape[0])  # the box changes size a little
+        crop = frame_bgr[ry1:ry2, rx1:rx2]
+        small = crop if (w, h) == size else cv2.resize(crop, size, interpolation=cv2.INTER_AREA)
+        step = np.zeros(2)
+        if self._prev_small is not None:
+            dx, dy, confidence = estimate_shift(self._prev_small, small)
+            if confidence >= c["stabilize_min_conf"]:
+                step = np.array([dx / size[0], dy / size[1]])
+        self._prev_small = small.copy()
+        self._offset = self._offset * c["stabilize_decay"] + step
+        self._shift_px = float(np.hypot(step[0] * w, step[1] * h))
+        self._wobble.append(float(np.hypot(step[0] * self.grid_w, step[1] * self.grid_h)))
+        # The content moved by +offset inside the box's region: follow it, staying in the frame.
+        height, width = frame_bgr.shape[:2]
+        ox = int(np.clip(round(self._offset[0] * w), -rx1, width - rx2))
+        oy = int(np.clip(round(self._offset[1] * h), -ry1, height - ry2))
+        return rx1 + ox, ry1 + oy, rx2 + ox, ry2 + oy
+
     # ------------------------------------------------------------------ update
     def update(self, frame_bgr: np.ndarray, box: Box, t: float, global_brightness: float) -> FlashFeatures:
         c = self.c
@@ -209,15 +323,22 @@ class FlashAnalyzer:
         if roi is None:
             f.reason = "vehicle too small or outside the frame"
             return f
+        stabilize = bool(c.get("stabilize", False))
+        if stabilize:
+            roi = self._stabilized(frame_bgr, roi)
         f.roi = roi
         norm = 1.0
         if c["normalize_by_global_brightness"]:
             norm = 1.0 / max(global_brightness, c["global_brightness_floor"])
         self._t.append(t)
+        self._g.append(global_brightness)
         self._maps.append(self._measure(frame_bgr[roi[1]:roi[3], roi[0]:roi[2]], norm))
         while self._t and t - self._t[0] > c["window_s"]:
             self._t.popleft()
+            self._g.popleft()
             self._maps.popleft()
+            if self._wobble:
+                self._wobble.popleft()
         if len(self._t) < 4 or self._t[-1] - self._t[0] < c["min_span_s"]:
             f.reason = "collecting history"
             return f
@@ -300,6 +421,14 @@ class FlashAnalyzer:
                 group |= members
         flashing_group = group & cells.flashing
 
+        # A lamp is fixed to its vehicle. If the lit spot drifts steadily across this vehicle's
+        # region, it belongs to something else passing behind or beside it. (Lamps taking turns
+        # left/right jump back and forth, which has no steady direction, so they pass.)
+        drift = self._drift(emergency, group, ts)
+        if drift > c["max_lamp_drift"]:
+            f.reason = "flashing light drifts across this vehicle (%.1f widths/s): not its lamp" % drift
+            return f
+
         f.flashing = bool(flashing_group.any())
         f.first_flash = True
         use = flashing_group if f.flashing else group
@@ -353,6 +482,13 @@ class FlashAnalyzer:
         b = self._bar
         f.lightbar_box = (rx1 + b[0] * (rx2 - rx1), ry1 + b[1] * (ry2 - ry1),
                           rx1 + b[2] * (rx2 - rx1), ry1 + b[3] * (ry2 - ry1))
+
+        f.lf = self._features(series, emergency, red_x, blue_x, group, roi, box)
+        f.lf["alternating"] = f.alternating
+        if stabilize:
+            f.lf["shift"] = round(self._shift_px, 2)  # last frame's wobble, frame pixels
+            f.lf["wobble"] = round(float(np.mean(self._wobble)), 3)  # mean over the window, grid cells
+        f.lamp_signal = emergency[:, group].max(axis=1)
 
         colours = "/".join(f.colors) or "light"
         if f.flashing:

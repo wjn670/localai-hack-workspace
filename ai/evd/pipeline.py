@@ -20,16 +20,17 @@ import numpy as np
 
 from .config import load_config
 from .flash import FlashAnalyzer
-from .fusion import TrackFusion
+from .fusion import EvidenceCounter, TrackFusion
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
-from .types import ACTIVE_STATES, NONE, Detection, FrameResult, VehicleResult
+from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
 
 
 class _TrackState:
     def __init__(self, cfg: dict):
         self.flash = FlashAnalyzer(cfg["flash"], cfg["fusion"]["alternation_bonus"])
         self.fusion = TrackFusion(cfg["fusion"])
+        self.evidence = EvidenceCounter(cfg["fusion"])
         self.motion = MotionEstimator(cfg["motion"]["window_s"], cfg["motion"]["min_span_s"],
                                       cfg["motion"]["rate"])
         self.last = None  # last FlashFeatures, for inspection
@@ -95,6 +96,49 @@ class Pipeline:
                 v.reason = "flashing lamps belong to an overlapping vehicle"
                 self._states[v.track_id].fusion.reset()
 
+    def _apply_evidence(self, result: FrameResult, dt: float) -> None:
+        """Report only vehicles whose evidence counter is on (fusion.evidence_counter). A vehicle
+        the counter keeps while it briefly fails the gate is reported as HOLD. A vehicle that just
+        lost shared lamps to an overlapping one keeps its evidence: resetting it measurably dropped
+        the real emergency vehicle at the moments it passes another car."""
+        passed = {id(v) for v in result.vehicles}
+        reported, others = [], []
+        for v in result.vehicles + result.candidates:
+            st = self._states.get(v.track_id)
+            if st is None:
+                others.append(v)
+                continue
+            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt):
+                if v.state not in ACTIVE_STATES:
+                    v.state = HOLD
+                reported.append(v)
+            else:
+                others.append(v)
+        result.vehicles, result.candidates = reported, others
+
+    def _sync_features(self, result: FrameResult, signals: Dict[int, Optional[np.ndarray]]) -> None:
+        """Lamps on different vehicles that flash in perfect sync are usually ONE source and its
+        reflections (beacons lighting up the cars around them). Only the brightest is the source."""
+        lit = [v for v in result.vehicles + result.candidates
+               if v.state != NONE and signals.get(v.track_id) is not None and signals[v.track_id].size >= 8]
+        for v in lit:
+            v.lf["synced_with"] = 0
+            v.lf["brightest_of_synced"] = True
+        for i, a in enumerate(lit):
+            for b in lit[i + 1:]:
+                sa, sb = signals[a.track_id], signals[b.track_id]
+                n = min(sa.size, sb.size)
+                x, y = sa[-n:], sb[-n:]
+                if x.std() <= 1e-9 or y.std() <= 1e-9:
+                    continue
+                if float(np.corrcoef(x, y)[0, 1]) > 0.8:
+                    a.lf["synced_with"] += 1
+                    b.lf["synced_with"] += 1
+                    if x.max() >= y.max():
+                        b.lf["brightest_of_synced"] = False
+                    else:
+                        a.lf["brightest_of_synced"] = False
+
     def flash_details(self) -> Dict[int, object]:
         """Last flash analysis per track ID (region, pulsing cells, signals). For debugging tools."""
         return {tid: st.last for tid, st in self._states.items() if st.last is not None}
@@ -113,7 +157,9 @@ class Pipeline:
         """`t` is the frame's timestamp in seconds. Pass `detections` to skip our own detector."""
         cfg = self.cfg
         self._frame += 1
+        previous_t = self._last_t
         t = self._time(t)
+        dt = 0.0 if previous_t is None else t - previous_t
         height, width = frame_bgr.shape[:2]
 
         if detections is None and self.detector is not None:
@@ -147,6 +193,7 @@ class Pipeline:
         brightness = float(frame_bgr[::8, ::8].max(axis=2).mean()) / 255.0
         result = FrameResult(frame=self._frame, t=t, width=width, height=height, devices=dict(self.devices))
         by_size = sorted(tracks, key=lambda tr: -(tr.box[2] - tr.box[0]) * (tr.box[3] - tr.box[1]))
+        signals: Dict[int, Optional[np.ndarray]] = {}
         for rank, tr in enumerate(by_size):
             vehicle = VehicleResult(track_id=tr.id, box=tr.box, confidence=0.0, state=NONE,
                                     det_score=tr.score, reason="not analysed (too many vehicles)")
@@ -170,6 +217,8 @@ class Pipeline:
                 vehicle.flash_score, vehicle.flash_hz = flash.score, flash.hz
                 vehicle.colors, vehicle.pulse, vehicle.reason = flash.colors, flash.pulse, flash.reason
                 vehicle.motion = st.motion.update(tr.box, t)
+                vehicle.lf = dict(flash.lf)
+                signals[tr.id] = flash.lamp_signal
                 if state != NONE:
                     vehicle.lightbar_box = flash.lightbar_box
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
@@ -178,9 +227,15 @@ class Pipeline:
             typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
             needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
+            if reported and tr.box[2] - tr.box[0] > fc.get("max_box_width", 9) * width:
+                reported = False  # a box this wide is the dashcam's own bonnet, never a vehicle ahead
+                vehicle.reason = "box wider than %d%% of the frame (dashcam bonnet)" % (100 * fc["max_box_width"])
             (result.vehicles if reported else result.candidates).append(vehicle)
 
+        self._sync_features(result, signals)
         self._resolve_shared_lamps(result)
+        if cfg["fusion"].get("evidence_counter", False):
+            self._apply_evidence(result, dt)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)
         return result

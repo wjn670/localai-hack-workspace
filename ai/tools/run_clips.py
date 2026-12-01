@@ -4,6 +4,16 @@
     python ai/tools/run_clips.py                 # tune clips only (default)
     python ai/tools/run_clips.py --split test    # the locked test clips: final check only, never tune on them
     python ai/tools/run_clips.py --only pl_      # clips whose name contains "pl_"
+    python ai/tools/run_clips.py --publish --name "lamp geometry rules"   # + commit results for C and D
+
+--upload sends <clip>.mp4 (with --video), .jsonl and .debug.jsonl to the team Nextcloud /outputs/
+folder (link from EVD_CLIPS_SHARE in the environment or .env, same as backend/dlstreamer/try.sh),
+so C and D can review the newest outputs:
+    python ai/tools/run_clips.py --video --upload --publish --name "what changed"
+
+--publish writes results/latest/ (summary, per-clip JSON for the viewer and eval/score.py),
+appends one line to results/history.csv, then commits and pushes the current branch.
+Clips listed in data/excluded_clips.txt are never run.
 
 Expected results: exact labels from data/labels/<clip>.json (the Pulse labeller's files) when they
 exist, otherwise D's approximate table in data/clips.md. Exact scores come from eval/score.py.
@@ -12,7 +22,12 @@ Per-frame outputs go to outputs/ (<clip>.jsonl + <clip>.debug.jsonl), ready for 
 from __future__ import annotations
 
 import argparse
+import csv
+import datetime
+import gzip
 import json
+import os
+import shutil
 import re
 import subprocess
 import sys
@@ -123,7 +138,134 @@ def summarise(name: str, debug_path: Path, exp: Optional[dict]) -> dict:
             result["verdict"] = "alerted %.1f s (no window in clips.md)" % alert_s if alert_s else "MISSED"
         else:
             result["verdict"] = "check by eye (%.1f s alert)" % alert_s
+    if exp and exp.get("exact"):
+        # Frame counts against exact labels, for the totals (precision, recall, false alarms per hour).
+        truth = [any(a <= t <= b for a, b in exp["windows"]) for t in times]
+        result["tp"] = sum(1 for on, y in zip(active, truth) if on and y)
+        result["fp"] = sum(1 for on, y in zip(active, truth) if on and not y)
+        result["fn"] = sum(1 for on, y in zip(active, truth) if not on and y)
+        result["dt"] = dt
+        result["neg_s"] = sum(1 for y in truth if not y) * dt
+        result["false_alarm_events"] = sum(1 for a, b in spans if not any(a < e1 and b > e0 for e0, e1 in exp["windows"]))
+        delays = []
+        for e0, e1 in exp["windows"]:
+            first = next((t for t, on in zip(times, active) if on and e0 <= t <= e1), None)
+            delays.append(None if first is None else first - e0)
+        result["alert_delays"] = delays
     return result
+
+
+def read_excluded(path: Path) -> Dict[str, str]:
+    """data/excluded_clips.txt: 'name # reason' per line."""
+    found = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            name, _, reason = line.partition("#")
+            if name.strip():
+                found[name.strip()] = reason.strip()
+    return found
+
+
+def totals(results: List[dict]) -> Optional[dict]:
+    exact = [r for r in results if "tp" in r]
+    if not exact:
+        return None
+    tp = sum(r["tp"] for r in exact); fp = sum(r["fp"] for r in exact); fn = sum(r["fn"] for r in exact)
+    precision = tp / max(tp + fp, 1); recall = tp / max(tp + fn, 1)
+    delays = [d for r in exact for d in r["alert_delays"]]
+    caught = sorted(d for d in delays if d is not None)
+    neg_h = sum(r["neg_s"] for r in exact) / 3600.0
+    fa_s = sum(r["fp"] * r["dt"] for r in exact)
+    fa_events = sum(r["false_alarm_events"] for r in exact)
+    return {"clips": len(exact), "precision": precision, "recall": recall,
+            "f1": 2 * precision * recall / max(precision + recall, 1e-9),
+            "false_alarm_s": fa_s, "minutes_without_emergency": neg_h * 60,
+            "false_alarm_s_per_hour": fa_s / max(neg_h, 1e-9), "false_alarms": fa_events,
+            "false_alarms_per_hour": fa_events / max(neg_h, 1e-9),
+            "events": len(delays), "events_caught": len(caught),
+            "alert_delay_median_s": caught[len(caught) // 2] if caught else None}
+
+
+def publish(results: List[dict], tot: Optional[dict], out: Path, name: str, split: str, extra: List[str],
+            summary_text: str) -> None:
+    """Results into the repo for C (viewer, eval) and D (pitch numbers), then commit and push."""
+    def git(*a):
+        return subprocess.run(["git", "-C", str(ROOT)] + list(a), capture_output=True, text=True)
+    commit = git("rev-parse", "--short", "HEAD").stdout.strip()
+    branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    latest = ROOT / "results" / "latest"
+    shutil.rmtree(latest, ignore_errors=True)
+    (latest / "clips").mkdir(parents=True)
+    meta = {"name": name, "when": now, "code_commit": commit, "branch": branch, "split": split,
+            "options": " ".join(extra), "totals": tot, "clips": results}
+    (latest / "summary.json").write_text(json.dumps(meta, indent=1, default=str))
+    (latest / "summary.txt").write_text("%s | %s | code %s (%s) | %s\n\n%s" % (name, now, commit, branch, " ".join(extra), summary_text))
+    for r in results:
+        src = out / (r["clip"] + ".jsonl")
+        if src.exists():
+            shutil.copy(src, latest / "clips" / src.name)
+        dbg = out / (r["clip"] + ".debug.jsonl")
+        if dbg.exists():
+            with open(dbg, "rb") as f_in, gzip.open(latest / "clips" / (dbg.name + ".gz"), "wb") as f_out:
+                shutil.copyfileobj(f_in, f_out)
+    history = ROOT / "results" / "history.csv"
+    new = not history.exists()
+    with open(history, "a", newline="") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["when", "name", "code_commit", "branch", "split", "options", "clips", "precision", "recall",
+                        "f1", "false_alarm_s_per_hour", "false_alarms_per_hour", "events_caught", "events",
+                        "alert_delay_median_s"])
+        t = tot or {}
+        w.writerow([now, name, commit, branch, split, " ".join(extra), t.get("clips"),
+                    "%.3f" % t.get("precision", 0), "%.3f" % t.get("recall", 0), "%.3f" % t.get("f1", 0),
+                    "%.0f" % t.get("false_alarm_s_per_hour", 0), "%.0f" % t.get("false_alarms_per_hour", 0),
+                    t.get("events_caught"), t.get("events"),
+                    "" if t.get("alert_delay_median_s") is None else "%.2f" % t["alert_delay_median_s"]])
+    git("add", "results")
+    msg = "Results: %s (code %s, %s clips)\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" % (
+        name, commit, split)
+    c = git("commit", "-m", msg)
+    p = git("push", "-q", "origin", branch)
+    print("\npublished to results/latest + results/history.csv, pushed to %s: %s" % (
+        branch, "ok" if p.returncode == 0 else (c.stdout + c.stderr + p.stderr).strip()[:300]))
+
+
+def share_url() -> str:
+    """Team Nextcloud share link: EVD_CLIPS_SHARE from the environment, else from .env."""
+    url = os.environ.get("EVD_CLIPS_SHARE", "")
+    env = ROOT / ".env"
+    if not url and env.exists():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            if line.startswith("EVD_CLIPS_SHARE="):
+                url = line.split("=", 1)[1].strip()
+    return url
+
+
+def upload(results: List[dict], out: Path, video: bool) -> None:
+    """PUT each clip's outputs into /outputs/ of the public share (token = login, empty password)."""
+    url = share_url()
+    if "/s/" not in url:
+        print("upload skipped: set EVD_CLIPS_SHARE=https://.../s/<token> in .env (same link as try.sh)")
+        return
+    base = url.split("/s/")[0] + "/public.php/webdav/outputs"
+    token = url.split("/s/")[1].split("/")[0].split("?")[0].split("#")[0]
+    auth = ["-u", token + ":"]
+    subprocess.run(["curl", "-s", "-m", "20", "-X", "MKCOL"] + auth + [base + "/"], capture_output=True)
+    sent, failed = 0, []
+    for r in results:
+        names = [r["clip"] + ".jsonl", r["clip"] + ".debug.jsonl"] + ([r["clip"] + ".mp4"] if video else [])
+        for name in names:
+            path = out / name
+            if not path.exists():
+                continue
+            ok = subprocess.run(["curl", "-s", "-f", "-m", "600", "-T", str(path)] + auth + [base + "/" + name],
+                                capture_output=True).returncode == 0
+            sent += ok
+            if not ok:
+                failed.append(name)
+    print("uploaded %d file(s) to the share's /outputs/%s" % (sent, "" if not failed else "; FAILED: " + ", ".join(failed)))
 
 
 def run_one(clip: Path, out: Path, video: bool, extra: List[str]) -> Tuple[Path, float, str]:
@@ -145,13 +287,19 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=3, help="clips processed at the same time")
     ap.add_argument("--summary-only", action="store_true", help="don't run, just summarise existing outputs")
     ap.add_argument("--json", default=None, help="also write the summary to this JSON file")
+    ap.add_argument("--upload", action="store_true", help="upload outputs to the team Nextcloud /outputs/ folder")
+    ap.add_argument("--publish", action="store_true", help="save results to results/ and commit + push them")
+    ap.add_argument("--name", default="test run", help="short description of what changed (for --publish)")
     args, extra = ap.parse_known_args()
 
     expectations = read_expectations(ROOT / "data" / "clips.md")
     expectations.update(read_label_files(ROOT / "data" / "labels"))  # exact labels win
+    excluded = read_excluded(ROOT / "data" / "excluded_clips.txt")
     clips = sorted(Path(args.clips).glob("*.mp4"))
     chosen = []
     for clip in clips:
+        if clip.stem in excluded:
+            continue
         exp = expectations.get(clip.stem)
         split = exp["split"] if exp else "unknown"
         if args.split != "all" and split != args.split and not (split == "unknown" and args.split == "tune"):
@@ -186,6 +334,26 @@ def main() -> int:
         print("   vehicles in %d%% of frames, best certainty %.2f, idle reasons: %s" % (
             round(100 * r["with_vehicles"]), r["best_certainty"],
             "; ".join("%s (%d)" % kv for kv in r["top_reasons"])))
+    tot = totals(results)
+    lines = []
+    if tot:
+        lines.append("TOTAL over %d clips with exact labels (frames):" % tot["clips"])
+        lines.append("   precision %.2f   recall %.2f   F1 %.2f" % (tot["precision"], tot["recall"], tot["f1"]))
+        lines.append("   false alarm: %.0f s over %.1f min without emergency = %.0f s per hour, %d separate false alarms (%.0f per hour)" % (
+            tot["false_alarm_s"], tot["minutes_without_emergency"], tot["false_alarm_s_per_hour"],
+            tot["false_alarms"], tot["false_alarms_per_hour"]))
+        if tot["events"]:
+            lines.append("   events caught %d / %d, alert delay median %s (from the labelled first flash)" % (
+                tot["events_caught"], tot["events"],
+                "-" if tot["alert_delay_median_s"] is None else "%.2f s" % tot["alert_delay_median_s"]))
+        print("\n" + "\n".join(lines))
+    if excluded:
+        print("excluded: %s" % ", ".join(sorted(excluded)))
+    per_clip = "\n".join("%-34s %s" % (r["clip"], r.get("verdict", "-")) for r in results)
+    if args.upload:
+        upload(results, out, args.video)
+    if args.publish:
+        publish(results, tot, out, args.name, args.split, extra, "\n".join(lines) + "\n\n" + per_clip + "\n")
     if args.json:
         Path(args.json).write_text(json.dumps(results, indent=1))
     return 0

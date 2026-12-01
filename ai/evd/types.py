@@ -57,6 +57,7 @@ class VehicleResult:
     vehicle_type: str = ""  # from the emergency-vehicle model: "ambulance", "firetruck" or ""
     type_score: float = 0.0  # its confidence over the last moment, 0-1
     lights_on_score: float = 0.0  # its single-frame opinion that the beacons are lit, 0-1
+    lf: Dict[str, object] = field(default_factory=dict)  # light features (debug JSON, rules)
 
 
 def _int_box(box: Box, width: int, height: int) -> List[int]:
@@ -112,6 +113,7 @@ class FrameResult:
             "vehicle_type": v.vehicle_type,
             "type_score": round(float(v.type_score), 3),
             "lights_on_score": round(float(v.lights_on_score), 3),
+            "lf": v.lf,
         }
         if v.lightbar_box is not None:
             item["lightbar_box_2d"] = _int_box(v.lightbar_box, self.width, self.height)

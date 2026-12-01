@@ -1,0 +1,2 @@
+when,name,code_commit,branch,split,options,clips,precision,recall,f1,false_alarm_s_per_hour,false_alarms_per_hour,events_caught,events,alert_delay_median_s
+2026-12-01 17:10,"v3 + emergency-vehicle model + light features logged (no new rules yet), Mac 640 px",27ea49a,ai-wip,tune,--config config/mac.yaml,25,0.296,0.592,0.395,1076,1497,19,20,0.00

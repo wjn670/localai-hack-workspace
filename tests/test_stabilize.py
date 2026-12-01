@@ -79,3 +79,22 @@ def test_fast_enough_for_twelve_vehicles_per_frame():
         estimate_shift(a, b)
     per_frame_ms = (time.perf_counter() - started) / 10 * 1000  # 12 vehicles per frame
     assert per_frame_ms < 15, per_frame_ms
+
+
+def test_big_lamp_switching_on_does_not_pull_the_match():
+    """A whole lightbar lights up between the frames (Wiktor's case)."""
+    worst = 0.0
+    for seed in range(20):
+        base = vehicle(seed=seed)
+        on = moved(base, 2, 1).copy()
+        cv2.rectangle(on, (40, 0), (160, 16), (255, 80, 0), -1)
+        dx, dy, _ = estimate_shift(base, on)
+        worst = max(worst, abs(dx - 2), abs(dy - 1))
+    assert worst < 0.4, worst
+
+
+def test_window_memory_stays_bounded():
+    from ai.evd.stabilize import _window
+    for width in range(16, 400):
+        _window(width, 40)
+    assert _window.cache_info().currsize <= 256

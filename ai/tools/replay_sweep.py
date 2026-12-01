@@ -11,8 +11,11 @@ Writes outputs/replay/<variant>/<clip>.debug.jsonl and prints ai/tools/truth_sco
 
 A variant is `name` (the defaults) or `name:section.key=value,section.key=value`.
 Tune clips only (like truth_score); clips in data/excluded_clips.txt are skipped.
-The emergency-vehicle model is not replayed: results differ a little from a full run, and the
-comparison between variants is what counts.
+
+Fair comparisons, not true scores: the old run's TRACKED boxes are fed back as if they were fresh
+detections (every frame, all labelled "vehicle"), and the emergency-vehicle model is not replayed.
+So variants can be ranked against each other; the absolute numbers are not those of a real run.
+It uses config/default.yaml plus the variant (mac.yaml only changes the detector, not replayed).
 """
 from __future__ import annotations
 
@@ -123,7 +126,8 @@ def main() -> int:
                 print("  " + line, flush=True)
 
     truth = json.loads((ROOT / "data" / "vehicle_truth.json").read_text(encoding="utf-8"))
-    print("\n%-26s %7s %10s %13s %10s %7s" % ("variant", "caught", "wrong car", "false alarm/h", "precision", "F1"))
+    print("\nReplay: rank the variants against each other; absolute numbers are not a real run.")
+    print("%-26s %7s %10s %13s %10s %7s" % ("variant", "caught", "wrong car", "false alarm/h", "precision", "F1"))
     for name, _ in variants:
         s = score(Path(args.out) / name, truth, labels, excluded)
         print("%-26s %6.0f%% %9.0f%% %11.0f s %10.2f %7.3f" % (

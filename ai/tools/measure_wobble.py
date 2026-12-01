@@ -6,7 +6,10 @@
 For every alerted vehicle (and some quiet ones) the crop of each frame is matched with the crop of
 the frame before (ai/evd/stabilize.py). The shift is shown in grid cells of the flash analysis:
 the analysis tolerates one cell (it reads each cell with its neighbours), more can turn a steady
-light into a fake flash. Then the same after moving the crop back, i.e. what stabilisation leaves.
+light into a fake flash.
+The "after" column moves the crop back and measures again WITH THE SAME ESTIMATOR, so it mostly
+checks that the estimator agrees with itself: it is not proof that the wobble is gone. The honest
+checks are tests/test_stabilize.py (known shifts) and replay_sweep (does F1 change).
 Real vs false: data/vehicle_truth.json (vehicle marked by eye) and trap clips (every alert false).
 """
 from __future__ import annotations
@@ -129,7 +132,7 @@ def main() -> int:
     if args.json:
         Path(args.json).write_text(json.dumps(rows))
     print("%d clips. Shift between consecutive frames, in grid cells (the analysis tolerates 1)\n" % len(jobs))
-    print("%-16s %6s %8s %8s %9s %10s %12s" % ("group", "n", "matched", "median", "> 1 cell", "> 2 cells", "after: > 1"))
+    print("%-16s %6s %8s %8s %9s %10s %12s" % ("group", "n", "matched", "median", "> 1 cell", "> 2 cells", "after*: > 1"))
     for kind in ("real emergency", "false alert", "alert, unknown", "quiet vehicle"):
         group = [r for r in rows if r["kind"] == kind]
         good = [r for r in group if r["confidence"] >= 0.1]
@@ -140,6 +143,7 @@ def main() -> int:
         print("%-16s %6d %7.0f%% %8.2f %8.0f%% %9.0f%% %11.0f%%" % (
             kind, len(group), 100 * len(good) / len(group), np.median(shift), 100 * (shift > 1).mean(),
             100 * (shift > 2).mean(), 100 * (left > 1).mean()))
+    print("\n* same estimator measuring its own correction: a self-consistency check, not proof")
     return 0
 
 

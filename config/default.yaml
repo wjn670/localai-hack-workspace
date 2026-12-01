@@ -90,6 +90,17 @@ fusion:
   certainty_up: 0.5       # smoothing: fast up...
   certainty_down: 0.15    # ...slow down
   max_tracks: 12          # analyse at most this many vehicles per frame (largest first)
+  # Evidence counter: report a vehicle only after its lamps flashed for a while (real beacons
+  # keep flashing for seconds, most false alarms are short bursts). Seconds of evidence:
+  evidence_counter: false
+  evidence_on_s: 0.5      # reported from this much evidence (0.8: caught -6 points, over the 5-point limit)...
+  evidence_off_s: 0.1     # ...until it drains below this
+  evidence_drain: 0.5     # evidence lost per second without flashing (slow: survives short dropouts)
+  evidence_cap_s: 3.0     # most evidence one vehicle can store
+  evidence_big_lamp_area: 0.1     # lamp group covering this share of the region counts as big...
+  evidence_big_lamp_weight: 1.5   # ...and fills faster
+  evidence_small_lamp_weight: 0.5 # small glints fill slower
+  evidence_red_only_weight: 0.5   # red-only light (brake/tail lights, traffic lights) fills slower
 
 motion:
   window_s: 1.5

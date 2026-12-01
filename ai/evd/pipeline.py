@@ -20,16 +20,17 @@ import numpy as np
 
 from .config import load_config
 from .flash import FlashAnalyzer
-from .fusion import TrackFusion
+from .fusion import EvidenceCounter, TrackFusion
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
-from .types import ACTIVE_STATES, NONE, Detection, FrameResult, VehicleResult
+from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
 
 
 class _TrackState:
     def __init__(self, cfg: dict):
         self.flash = FlashAnalyzer(cfg["flash"], cfg["fusion"]["alternation_bonus"])
         self.fusion = TrackFusion(cfg["fusion"])
+        self.evidence = EvidenceCounter(cfg["fusion"])
         self.motion = MotionEstimator(cfg["motion"]["window_s"], cfg["motion"]["min_span_s"],
                                       cfg["motion"]["rate"])
         self.last = None  # last FlashFeatures, for inspection
@@ -95,6 +96,26 @@ class Pipeline:
                 v.reason = "flashing lamps belong to an overlapping vehicle"
                 self._states[v.track_id].fusion.reset()
 
+    def _apply_evidence(self, result: FrameResult, dt: float) -> None:
+        """Report only vehicles whose evidence counter is on (fusion.evidence_counter). A vehicle
+        the counter keeps while it briefly fails the gate is reported as HOLD. A vehicle that just
+        lost shared lamps to an overlapping one keeps its evidence: resetting it measurably dropped
+        the real emergency vehicle at the moments it passes another car."""
+        passed = {id(v) for v in result.vehicles}
+        reported, others = [], []
+        for v in result.vehicles + result.candidates:
+            st = self._states.get(v.track_id)
+            if st is None:
+                others.append(v)
+                continue
+            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt):
+                if v.state not in ACTIVE_STATES:
+                    v.state = HOLD
+                reported.append(v)
+            else:
+                others.append(v)
+        result.vehicles, result.candidates = reported, others
+
     def _sync_features(self, result: FrameResult, signals: Dict[int, Optional[np.ndarray]]) -> None:
         """Lamps on different vehicles that flash in perfect sync are usually ONE source and its
         reflections (beacons lighting up the cars around them). Only the brightest is the source."""
@@ -136,7 +157,9 @@ class Pipeline:
         """`t` is the frame's timestamp in seconds. Pass `detections` to skip our own detector."""
         cfg = self.cfg
         self._frame += 1
+        previous_t = self._last_t
         t = self._time(t)
+        dt = 0.0 if previous_t is None else t - previous_t
         height, width = frame_bgr.shape[:2]
 
         if detections is None and self.detector is not None:
@@ -208,6 +231,8 @@ class Pipeline:
 
         self._sync_features(result, signals)
         self._resolve_shared_lamps(result)
+        if cfg["fusion"].get("evidence_counter", False):
+            self._apply_evidence(result, dt)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)
         return result

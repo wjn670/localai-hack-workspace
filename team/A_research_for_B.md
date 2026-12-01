@@ -127,3 +127,19 @@ python ai/tools/xray.py data/clips/fisheye_ny_ems.mp4 --start 9 --config config/
 ```
 Analysis scripts used above: `team/research/*.py` (fp_breakdown, track_features, honest_auc,
 simulate, simulate2). They expect `outputs/feat` and the scratch paths in their arguments.
+
+## 8. Update 2026-12-01 late: A1 + A3 measured on all 21 tune clips (branch ai-drift)
+`replay_sweep.py` (same boxes, no ev_v6 model, so numbers are lower than a full run; compare rows):
+| variant | caught | wrong car | false alarm/h | precision | F1 |
+|---|---|---|---|---|---|
+| base | 68% | 32% | 1578 s | 0.19 | 0.298 |
+| stab (flash.stabilize) | 63% | 33% | 1539 s | 0.19 | 0.291 |
+| counter, on 0.8 s | 60% | 28% | 1175 s | 0.23 | 0.336 |
+| counter, on 0.5 s | 64% | 29% | 1375 s | 0.22 | 0.328 |
+| counter 0.5 s + stab | 65% | 27% | 1341 s | 0.23 | **0.342** |
+| counter 0.8 s + stab | 62% | 29% | 1085 s | 0.25 | 0.353 (caught -6: over the limit) |
+- Stabilisation alone helped on 3 clips (F1 0.391 -> 0.433) but not on all 21 (0.298 -> 0.291);
+  together with the counter it adds about +0.015. B3 decides with the full table.
+- The live counter matches the simulation exactly once a vehicle that loses shared lamps to an
+  overlapping one KEEPS its evidence (resetting it dropped caught to 43%).
+- Defaults stay off (`fusion.evidence_counter: false`, `flash.stabilize: false`); evidence_on_s = 0.5.

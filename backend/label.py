@@ -10,8 +10,9 @@ downloaded from the team share (once). One browser page (backend/dlstreamer/revi
 through all of them: "Save" sends your marks and shows the next clip.
 Marks go to results/feedback/ on the `backend` branch, whatever branch you are on: your own files
 and branch are not touched. C and D have different clips; a clip that already has marks is skipped.
-Later rounds: once round 1 is done, the same clips come again with newer logic. Each round is one
-line in results/review/rounds.txt on the backend branch (no code change for a new round).
+Later rounds: new clips (or the same ones) with the newest logic. Each round is one line in
+results/review/rounds.txt on the backend branch (no code change for a new round). Clips that are
+not in SHARES are split between C and D by themselves; locked test clips are never shown.
 Earlier marks are filled in by box overlap, so a round is mostly checking, not marking again.
 """
 from __future__ import annotations
@@ -94,9 +95,25 @@ def later_rounds() -> list:
             continue
         logic, where = parts[0], parts[1]
         names = git("ls-tree", "--name-only", where + "/").stdout.decode().split()
-        clips = {Path(n).name.split(".")[0] for n in names if n.endswith(".debug.jsonl.gz")}
+        clips = {Path(n).name.split(".")[0] for n in names if n.endswith(".debug.jsonl.gz")} - locked()
         out.append((len(out) + 2, logic, where, clips))
     return out
+
+
+def locked() -> set:
+    """Test clips (data/labels.csv split "test"): never shown, so they stay an honest test."""
+    path = ROOT / "data" / "labels.csv"
+    rows = [line.split(",") for line in path.read_text(encoding="utf-8").splitlines()[1:]] if path.exists() else []
+    return {row[0] for row in rows if len(row) > 1 and row[1].strip() == "test"}
+
+
+def owner(clip: str, clips: set) -> str:
+    """C or D: from SHARES, else every other new clip in name order, so both get half."""
+    for who, names in SHARES.items():
+        if clip in names:
+            return who
+    new = sorted(c for c in clips if all(c not in names for names in SHARES.values()))
+    return "CD"[new.index(clip) % 2]
 
 
 def send(path: Path, who: str) -> bool:
@@ -300,7 +317,8 @@ def main() -> int:
     newer = {logic for _, logic, _, _ in later}
     done = done | {(clip, LOGIC) for clip, logic in done if logic not in newer}  # any older logic = round 1
     mine = [(c, LOGIC, None, 1) for c in SHARES[who]]
-    mine += [(c, logic, where, n) for n, logic, where, clips in later for c in SHARES[who] if c in clips]
+    mine += [(c, logic, where, n) for n, logic, where, clips in later for c in sorted(clips)
+             if owner(c, clips) == who]
     if args.list:
         for clip, logic, _, n in mine:
             print("%-5s %-34s round %d" % ("done" if (clip, logic) in done else "todo", clip, n))

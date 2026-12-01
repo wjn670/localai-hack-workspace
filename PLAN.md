@@ -44,7 +44,7 @@ Story and psychology for everyone: `team/STORY.md`.
 ## Gate 2: quality + innovation (H8-H16)
 | # | Task | Who | Status | Done when |
 |---|---|---|---|---|
-| 2.1 | Fine-tuned detector (emergency vehicle + lightbar), INT8, augmentation | A (+ C data) | todo — **A: check `eval/dataset_for_A.md` on `origin/frontend` (C ready to auto-label real dashcam B1/B2 dataset to replace Roboflow `ev_v6`; confirm format/classes)** | better recall on far/night clips in eval |
+| 2.1 | Fine-tuned detector / B2 crop+lamp classifier (`ev_dashcam_v1`), INT8 | A (+ C data) | doing — **C's B2 dataset ready for A:** Nextcloud `/datasets/ev_dashcam_v1_crops.tar.gz` + `ev_dashcam_v1_lamps.tar.gz` + `eval/ev_dashcam_v1_manifest.jsonl` (8,095 crops + 7,045 lamp stacks, 46 clips: 36 train / 10 val, 0 test; C spot-checking >=10% teacher labels via `eval/spotcheck_v1.html`) | better precision/F1 in eval |
 | 2.2 | Flash-first path (pulse map) + fusion | A | todo | night clip alerts earlier than with path 1 only |
 | 2.3 | States SUSPECT/CONFIRMED/HOLD, certainty bar, motion approaching/stationary/receding | A | todo | visible in overlay and debug JSONL |
 | 2.4 | Tune thresholds on the tune split only | A + C | todo | before/after table in PITCH_NOTES |

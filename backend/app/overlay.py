@@ -72,7 +72,8 @@ class Overlay:
             for v in suspects:
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
-            detail = "EMERGENCY %d%%" % round(v.confidence * 100)
+            name = v.vehicle_type.upper().replace("FIRETRUCK", "FIRE TRUCK") if v.vehicle_type else "EMERGENCY"
+            detail = "%s %d%%" % (name, round(v.confidence * 100))
             if v.flash_hz > 0:
                 detail += " | %.1f Hz %s" % (v.flash_hz, "/".join(v.colors))
             if v.motion != "unknown":

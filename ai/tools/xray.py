@@ -42,7 +42,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ai.evd.config import load_config, resolve_path  # noqa: E402
-from ai.evd.detector import Detector  # noqa: E402
+from ai.evd.detector import Detector, load_type_detector  # noqa: E402
 from ai.evd.pipeline import Pipeline  # noqa: E402
 from ai.evd.types import NONE  # noqa: E402
 from backend.app.overlay import Overlay  # noqa: E402
@@ -88,7 +88,8 @@ def draw_xray(frame, result, details, weak, k, show_all=False):
         if v.track_id not in labelled:
             continue
         x1, _, _, y2 = (int(c) for c in v.box)
-        line1 = "#%d %s  det %.2f  %d on/off  %.1f Hz" % (v.track_id, v.state, v.det_score, f.transitions, f.hz)
+        kind = " %s %.2f" % (v.vehicle_type, v.type_score) if v.vehicle_type else " type ?"
+        line1 = "#%d %s%s  det %.2f  %d on/off  %.1f Hz" % (v.track_id, v.state, kind, v.det_score, f.transitions, f.hz)
         put(frame, line1, (x1, y2 + int(16 * k)), 0.45 * k, WHITE if v.state == NONE else CYAN)
         put(frame, v.reason[:60], (x1, y2 + int(32 * k)), 0.42 * k, GREY)
 
@@ -142,6 +143,7 @@ class Player:
         self.width = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self.height = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         self.cfg, self.detector, self.weak = cfg, detector, weak
+        self.type_detector = load_type_detector(cfg)
         self.index = 0
         self.pipeline = None
         self.overlay = Overlay(cfg)
@@ -151,7 +153,7 @@ class Player:
         return self.count / self.fps
 
     def _new_pipeline(self):
-        self.pipeline = Pipeline(self.cfg, detector=None)
+        self.pipeline = Pipeline(self.cfg, detector=None, type_detector=self.type_detector)
         self.pipeline.devices["detector"] = self.detector.device
         self.overlay = Overlay(self.cfg)
 

@@ -15,7 +15,7 @@ Story and psychology for everyone: `team/STORY.md`.
 
 ## Rhythm
 - Sync every ~2 h: B merges lanes into main, runs `./run.sh` on a test clip, publishes to the jury repo;
-  outputs go to the shared Drive; D reviews them by eye and writes findings here.
+  A (`run_clips.py --video`) and B upload annotated `outputs/<clip>.mp4` (+ `.jsonl` / `.debug.jsonl`) to the shared Nextcloud `/outputs/` folder (via WebDAV using `EVD_CLIPS_SHARE`, same as `try.sh`); D reviews them by eye and writes findings here.
 - After each merge: 15 min Intel-laptop slot for A (FPS per device).
 - Feature freeze at **H-4**, demo freeze at **H-2** (`git tag demo`, backup video recorded).
 - Sleep in shifts: C/D keep labeling and checking while A or B rests.

@@ -59,6 +59,8 @@ expected() {
   want="$(clip_field "$1" 4)"
   [ -n "$want" ] && echo "$want [$(clip_field "$1" 5)]"
 }
+# Test clips measure the final result: they must never become training data.
+is_test() { [ "$(clip_field "$1" 5)" = "test" ]; }
 kind() {
   case "$(clip_field "$1" 4)" in
     "NO ALERT"*) echo "trap" ;;
@@ -145,7 +147,8 @@ run_one() {
   fi
   python3 backend/dlstreamer/vs_labels.py "outputs/gst/$name.debug.jsonl" 2>&1 | tee -a "$report"
   echo "report: $report   video: $video"
-  [ "$REVIEW" = 1 ] || play "$video"
+  # The review page shows the video itself; without it (or on a test clip) open the player.
+  { [ "$REVIEW" = 1 ] && ! is_test "$name"; } || play "$video"
   score_results "$name" 2>&1 | tee -a "$report"
   [ "$PUSH" = 1 ] && push_results "$name" 2>&1 | tee -a "$report"
   if [ "$UPLOAD" = 1 ]; then  # videos for D's review: shared /outputs/dlstreamer/, never git
@@ -199,9 +202,8 @@ push_results() {
 review_clip() {
   local name="$1" video="$2" logic="${LOGIC%%,*}" out
   out="results/feedback/${name}__$logic.json"
-  # Test clips measure the final result: they must never become training data.
-  if [ "$(clip_field "$name" 5)" = "test" ]; then
-    echo "review: $name is a locked test clip, no marking"
+  if is_test "$name"; then
+    echo "review: $name is a locked test clip, watch only (no marking)"
     return 0
   fi
   python3 backend/dlstreamer/review.py "$video" "outputs/gst/$name.debug.jsonl" "$out" --logic "$logic" || return 0
@@ -326,10 +328,13 @@ while true; do
   if has_window; then
     # "Next clip" runs the following one in the list. An extra button prints its label.
     quit=0
+    buttons=(--extra-button="Pick another")
+    is_test "$name" || buttons+=(--extra-button="Mark errors")
+    echo "waiting for your choice in the Result window"
     while true; do
       # zenity reads the text as markup: escape &, < and >.
       answer="$(zenity --question --width=750 --title="Result" --cancel-label="Quit" \
-        --ok-label="Next clip${following:+: $following}" --extra-button="Mark errors" --extra-button="Pick another" \
+        --ok-label="Next clip${following:+: $following}" "${buttons[@]}" \
         --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")" 2>/dev/null)"
       rc=$?
       case "$answer" in

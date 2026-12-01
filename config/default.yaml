@@ -68,6 +68,11 @@ flash:
   amber_dominance: 1.2    # flashing amber this much brighter than red/blue = turn signal, reject
   max_lamp_drift: 0.6     # lit spot moving faster than this (region widths/s) is not this vehicle's lamp
   drift_min_span_s: 0.8   # ...measured over at least this long (several flash cycles, so left/right alternation averages out)
+  # Crop stabilisation: move the region back by the box's wobble against the vehicle's own body
+  # (ai/evd/stabilize.py), so a steady light can't slide in and out of a cell and look like a flash.
+  stabilize: false
+  stabilize_min_conf: 0.1  # shifts matched with less confidence count as no shift
+  stabilize_decay: 0.9     # the summed shift fades by this per frame, so matching errors don't pile up
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
 

@@ -18,7 +18,8 @@ Why it resists the usual traps:
   (LED flicker on camera) instead of going dark -> fail `depth_min`;
 - a steady lamp sliding between cells as the box jitters: every cell is read with
   its neighbours (3x3 max), so a shift of one cell changes nothing; a state must also
-  last `min_state_s`, so single-frame glitches never count;
+  last `min_state_s`, so single-frame glitches never count; with `stabilize` on, the
+  region is also moved back by the box's measured wobble against the vehicle's body;
 - colour that "disappears" because another light outshines it (a turn signal's glow
   turning a blue body orange): a real lamp goes off by getting darker, so the colour
   must rise and fall together with the brightness (`min_bright_corr`);
@@ -38,6 +39,8 @@ from typing import Deque, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
+
+from .stabilize import MATCH_PX, estimate_shift
 
 from .types import Box
 
@@ -115,6 +118,12 @@ class FlashAnalyzer:
         self._maps: Deque[np.ndarray] = deque()  # (3, grid_h, grid_w), already 3x3-max-pooled
         self._bar: Optional[np.ndarray] = None  # smoothed lightbar, as fractions of the region
         self._g: Deque[float] = deque()  # global frame brightness, same samples as _t
+        # Stabilisation (only with `stabilize`): last raw region at matching size, summed wobble
+        # (fractions of the region), last shift (frame pixels) and wobble per sample (grid cells).
+        self._prev_small: Optional[np.ndarray] = None
+        self._offset = np.zeros(2)
+        self._shift_px = 0.0
+        self._wobble: Deque[float] = deque()
 
     # ------------------------------------------------------------------ region
     def _roi(self, box: Box, shape: Tuple[int, ...]) -> Optional[Tuple[int, int, int, int]]:
@@ -274,6 +283,38 @@ class FlashAnalyzer:
         vy = float(np.polyfit(tt, cy, 1)[0])
         return float(np.hypot(vx, vy))
 
+    # ------------------------------------------------------------ stabilise
+    def _stabilized(self, frame_bgr: np.ndarray, roi: Tuple[int, int, int, int]) -> Tuple[int, int, int, int]:
+        """The region moved back by the box's wobble, so the vehicle's body stays put in the grid.
+
+        The wobble between this frame and the last is matched on the vehicle's body
+        (stabilize.estimate_shift), summed up and faded by `stabilize_decay` per frame: quick
+        jitter is undone, while a slow change of the box (the vehicle turning, coming closer)
+        is followed. Moving the region instead of the pixels costs nothing extra."""
+        c = self.c
+        rx1, ry1, rx2, ry2 = roi
+        w, h = rx2 - rx1, ry2 - ry1
+        scale = min(1.0, MATCH_PX / max(w, h))
+        size = (max(1, round(w * scale)), max(1, round(h * scale)))
+        if self._prev_small is not None:
+            size = (self._prev_small.shape[1], self._prev_small.shape[0])  # the box changes size a little
+        crop = frame_bgr[ry1:ry2, rx1:rx2]
+        small = crop if (w, h) == size else cv2.resize(crop, size, interpolation=cv2.INTER_AREA)
+        step = np.zeros(2)
+        if self._prev_small is not None:
+            dx, dy, confidence = estimate_shift(self._prev_small, small)
+            if confidence >= c["stabilize_min_conf"]:
+                step = np.array([dx / size[0], dy / size[1]])
+        self._prev_small = small.copy()
+        self._offset = self._offset * c["stabilize_decay"] + step
+        self._shift_px = float(np.hypot(step[0] * w, step[1] * h))
+        self._wobble.append(float(np.hypot(step[0] * self.grid_w, step[1] * self.grid_h)))
+        # The content moved by +offset inside the box's region: follow it, staying in the frame.
+        height, width = frame_bgr.shape[:2]
+        ox = int(np.clip(round(self._offset[0] * w), -rx1, width - rx2))
+        oy = int(np.clip(round(self._offset[1] * h), -ry1, height - ry2))
+        return rx1 + ox, ry1 + oy, rx2 + ox, ry2 + oy
+
     # ------------------------------------------------------------------ update
     def update(self, frame_bgr: np.ndarray, box: Box, t: float, global_brightness: float) -> FlashFeatures:
         c = self.c
@@ -282,6 +323,9 @@ class FlashAnalyzer:
         if roi is None:
             f.reason = "vehicle too small or outside the frame"
             return f
+        stabilize = bool(c.get("stabilize", False))
+        if stabilize:
+            roi = self._stabilized(frame_bgr, roi)
         f.roi = roi
         norm = 1.0
         if c["normalize_by_global_brightness"]:
@@ -293,6 +337,8 @@ class FlashAnalyzer:
             self._t.popleft()
             self._g.popleft()
             self._maps.popleft()
+            if self._wobble:
+                self._wobble.popleft()
         if len(self._t) < 4 or self._t[-1] - self._t[0] < c["min_span_s"]:
             f.reason = "collecting history"
             return f
@@ -439,6 +485,9 @@ class FlashAnalyzer:
 
         f.lf = self._features(series, emergency, red_x, blue_x, group, roi, box)
         f.lf["alternating"] = f.alternating
+        if stabilize:
+            f.lf["shift"] = round(self._shift_px, 2)  # last frame's wobble, frame pixels
+            f.lf["wobble"] = round(float(np.mean(self._wobble)), 3)  # mean over the window, grid cells
         f.lamp_signal = emergency[:, group].max(axis=1)
 
         colours = "/".join(f.colors) or "light"

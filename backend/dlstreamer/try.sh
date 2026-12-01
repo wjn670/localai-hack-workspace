@@ -139,7 +139,7 @@ run_one() {
   play "$video"
   score_results "$name" 2>&1 | tee -a "$report"
   [ "$PUSH" = 1 ] && push_results "$name" 2>&1 | tee -a "$report"
-  if [ "$UPLOAD" = 1 ]; then  # videos for D's review: shared /outputs/ folder, never git
+  if [ "$UPLOAD" = 1 ]; then  # videos for D's review: shared /outputs/dlstreamer/, never git
     bash backend/dlstreamer/upload.sh outputs/gst "$name" 2>&1 | tee -a "$report"
   fi
   RESULT="$(printf '%s   (logic %s)\nExpected:  %s\n%s\n%s\n%s' "$name" "${LOGIC%%,*}" "${want:-not in data/clips.md}" \
@@ -233,7 +233,7 @@ overlay_options() {
       "$lightbar" lightbar "Lightbar box (cyan) and the light pulse graph" \
       "$compare" compare "Also run the OpenCV version and compare (about 2x slower)" \
       "$push" push "Push the JSON results to git, results/dlstreamer/ (for C's scorer)" \
-      "$upload" upload "Upload the videos + JSON to the shared /outputs/ folder (for D's review)" 2>/dev/null)"
+      "$upload" upload "Upload the videos + JSON to the shared /outputs/dlstreamer/ folder (for D's review)" 2>/dev/null)"
     rc=$?
     if [ $rc -eq 0 ]; then
       suspect=FALSE; idle=FALSE; lightbar=FALSE; compare=FALSE; upload=FALSE; push=FALSE

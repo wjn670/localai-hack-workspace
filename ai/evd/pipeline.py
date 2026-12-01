@@ -178,8 +178,9 @@ class Pipeline:
                 type_dets = [d for d in self.type_detector.detect(frame_bgr) if d.score >= cfg["detector"]["type_conf"]]
                 self._last_type_frame = self._frame
                 self.last_type_detections = type_dets
-            # An emergency vehicle the vehicle detector missed becomes a vehicle too.
-            if type_dets and detections is not None:
+            # An emergency vehicle the vehicle detector missed becomes a vehicle too (switched off by
+            # default: on real clips the model also boxes buildings, signs and buses as ambulances).
+            if type_dets and detections is not None and cfg["detector"].get("type_adds_vehicles", False):
                 for d in type_dets:
                     if all(iou(d.box, o.box) < 0.3 for o in detections):
                         detections.append(Detection(d.box, d.score, -1, _family(d.label)))

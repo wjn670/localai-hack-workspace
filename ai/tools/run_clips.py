@@ -123,6 +123,20 @@ def summarise(name: str, debug_path: Path, exp: Optional[dict]) -> dict:
             result["verdict"] = "alerted %.1f s (no window in clips.md)" % alert_s if alert_s else "MISSED"
         else:
             result["verdict"] = "check by eye (%.1f s alert)" % alert_s
+    if exp and exp.get("exact"):
+        # Frame counts against exact labels, for the totals (precision, recall, false alarms per hour).
+        truth = [any(a <= t <= b for a, b in exp["windows"]) for t in times]
+        result["tp"] = sum(1 for on, y in zip(active, truth) if on and y)
+        result["fp"] = sum(1 for on, y in zip(active, truth) if on and not y)
+        result["fn"] = sum(1 for on, y in zip(active, truth) if not on and y)
+        result["dt"] = dt
+        result["neg_s"] = sum(1 for y in truth if not y) * dt
+        result["false_alarm_events"] = sum(1 for a, b in spans if not any(a < e1 and b > e0 for e0, e1 in exp["windows"]))
+        delays = []
+        for e0, e1 in exp["windows"]:
+            first = next((t for t, on in zip(times, active) if on and e0 <= t <= e1), None)
+            delays.append(None if first is None else first - e0)
+        result["alert_delays"] = delays
     return result
 
 
@@ -186,6 +200,23 @@ def main() -> int:
         print("   vehicles in %d%% of frames, best certainty %.2f, idle reasons: %s" % (
             round(100 * r["with_vehicles"]), r["best_certainty"],
             "; ".join("%s (%d)" % kv for kv in r["top_reasons"])))
+    exact = [r for r in results if "tp" in r]
+    if exact:
+        tp = sum(r["tp"] for r in exact); fp = sum(r["fp"] for r in exact); fn = sum(r["fn"] for r in exact)
+        precision = tp / max(tp + fp, 1); recall = tp / max(tp + fn, 1)
+        f1 = 2 * precision * recall / max(precision + recall, 1e-9)
+        fa_s = sum(r["fp"] * r["dt"] for r in exact); neg_h = sum(r["neg_s"] for r in exact) / 3600.0
+        fa_events = sum(r["false_alarm_events"] for r in exact)
+        delays = [d for r in exact for d in r["alert_delays"]]
+        caught = [d for d in delays if d is not None]
+        print()
+        print("TOTAL over %d clips with exact labels (frames):" % len(exact))
+        print("   precision %.2f   recall %.2f   F1 %.2f" % (precision, recall, f1))
+        print("   false alarm: %.0f s over %.1f min without emergency = %.0f s per hour, %d separate false alarms (%.0f per hour)" % (
+            fa_s, neg_h * 60, fa_s / max(neg_h, 1e-9), fa_events, fa_events / max(neg_h, 1e-9)))
+        if delays:
+            print("   events caught %d / %d, alert delay median %.2f s (from the labelled first flash)" % (
+                len(caught), len(delays), sorted(caught)[len(caught) // 2] if caught else float("nan")))
     if args.json:
         Path(args.json).write_text(json.dumps(results, indent=1))
     return 0

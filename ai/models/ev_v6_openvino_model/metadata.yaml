@@ -1,0 +1,27 @@
+description: Ultralytics YOLO11n model trained on /Users/wiktornowakowski/Library/Application Support/Claude/scratch-workspaces/15b34d98-f6b4-42bb-bf3e-11c37b0a3102/ee7efb46-42dc-4b05-b951-a0daf0f18d11/scratch-2026-11-26-b28af6/hackathon-repo/datasets/ev_v6_run.yaml
+author: Ultralytics
+date: "2026-12-01T16:13:23.727215+01:00"
+version: "8.4.224"
+license: AGPL-3.0 License (https://ultralytics.com/license)
+docs: https://docs.ultralytics.com
+stride: 32
+task: detect
+head: Detect
+batch: 1
+imgsz:
+- 640
+- 640
+names:
+  0: ambulance_off
+  1: ambulance_on
+  2: firetruck_off
+  3: firetruck_on
+args:
+  data: null
+  batch: 1
+  fraction: 1.0
+  quantize: 16
+  nms: null
+  dynamic: false
+channels: 3
+end2end: false

@@ -67,7 +67,7 @@ flash:
   max_gap_s: 0.6          # no on/off change for this long = not flashing any more
   amber_dominance: 1.2    # flashing amber this much brighter than red/blue = turn signal, reject
   max_lamp_drift: 0.6     # lit spot moving faster than this (region widths/s) is not this vehicle's lamp
-  drift_min_span_s: 0.4   # ...measured over at least this long
+  drift_min_span_s: 0.8   # ...measured over at least this long (several flash cycles, so left/right alternation averages out)
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
 

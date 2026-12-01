@@ -19,3 +19,4 @@ Examples:
 12:30  A  [feature]  Trap gallery: billboard, turn signal, brake lights, traffic lights, lights off = no alert
 12:30  A  [avoid]  Never quote numbers from clips we tuned on, never invent statistics
 12:15  frontend  [feature]  Labeling tool ready (frontend/labeler/index.html): L/O keys, frame step, CSV export for data/labels.csv
+12:40  frontend  [feature]  Labeler v2: open a folder of clips, timeline with events, autosave to data/labels.csv, progress per clip

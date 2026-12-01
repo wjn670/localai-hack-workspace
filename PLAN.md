@@ -25,7 +25,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | # | Task | Who | Status | Done when |
 |---|---|---|---|---|
 | 0.1 | Backbone: `ai/evd`, `backend/app`, `run_dev.py`, config, naive flash, spec+debug JSONL, overlay | A (Fable) | todo | `python backend/run_dev.py clip.mp4` writes H.264 MP4 + 2 JSONL files with line count = frame count |
-| 0.2 | DL Streamer env on the Intel laptop (or WSL2 Docker first), check `gst-inspect-1.0 gvadetect gvapython` | B | todo | a sample DL Streamer pipeline runs on CPU and GPU |
+| 0.2 | DL Streamer env on the Intel laptop (or WSL2 Docker first), check `gst-inspect-1.0 gvadetect gvapython` | B | doing | a sample DL Streamer pipeline runs on CPU and GPU |
 | 0.3 | Mock outputs (`frontend/mock/`) + labeling tool | C | todo | D can label a clip and save CSV rows |
 | 0.4 | 15-20 clips in Drive, listed in `data/clips.md` with expected result | D | todo | list includes day, night, far, fisheye, blue-only, red/white, all traps |
 | 0.5 | Answer the open questions below | B | todo | all checked |
@@ -75,7 +75,7 @@ Story and psychology for everyone: `team/STORY.md`.
 ## Open questions
 - [ ] Deadline / exact duration:
 - [ ] DL Streamer preinstalled on the Intel laptop? Version:
-- [ ] Python version on the laptop; can we pip install / use Docker?
+- [ ] Python version on the laptop; can we pip install / use Docker? Python 3.14.4, NPU device `/dev/accel/accel0` exists; pip/Docker not checked.
 - [ ] Internet during the event (datasets, models)?
 - [ ] Any sample video from the organisers? Its FPS / resolution?
 - [ ] One Intel laptop for the team, or more?

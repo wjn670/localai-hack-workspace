@@ -122,6 +122,9 @@ class EvdBridge:
                                          devices=dict(self.pipeline.devices))
                 result.fps = self._fps
                 if self.overlay is not None:
+                    if not self.overlay.video_fps:
+                        info = frame.video_info()
+                        self.overlay.video_fps = info.fps_n / info.fps_d if info.fps_d else 0.0
                     self.overlay.draw(mat, result)
         except Exception:
             traceback.print_exc()

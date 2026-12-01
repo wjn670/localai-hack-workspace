@@ -40,8 +40,10 @@ def _box(frame, box, colour, thick: int) -> Tuple[int, int, int, int]:
 
 
 class Overlay:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, video_fps: float = 0.0):
+        """`video_fps` is the clip's own frame rate, shown next to our processing speed."""
         self.cfg = cfg.get("overlay", {})
+        self.video_fps = video_fps
         self._pulse: Dict[int, Deque[float]] = {}
 
     def draw(self, frame: np.ndarray, res: FrameResult) -> np.ndarray:
@@ -77,11 +79,12 @@ class Overlay:
             _text(frame, "No active emergency vehicle", (int(16 * k), int(14 * k)), 0.7 * k, GREEN, DARK,
                   max(1, int(2 * k)))
 
-        fps_text = "FPS %.1f" % res.fps
+        fps_text = "processing %.0f FPS" % res.fps
         (fw, _), _ = cv2.getTextSize(fps_text, FONT, 0.95 * k, max(2, int(2 * k)))
         used = _text(frame, fps_text, (width - fw - int(40 * k), int(14 * k)), 0.95 * k, WHITE, DARK,
                      max(2, int(2 * k)))
-        device_text = " | ".join("%s: %s" % (name, dev) for name, dev in res.devices.items())
+        device_text = " | ".join(["video %.0f fps" % self.video_fps] if self.video_fps else []
+                                 + ["%s: %s" % (name, dev) for name, dev in res.devices.items()])
         (dw, _), _ = cv2.getTextSize(device_text, FONT, 0.5 * k, thin)
         _text(frame, device_text, (width - dw - int(40 * k), int(14 * k) + used + 2), 0.5 * k, GREY, DARK, thin)
 

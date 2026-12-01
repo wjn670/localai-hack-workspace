@@ -23,3 +23,4 @@ Examples:
 14:48  D  [number]  Benchmark dataset in shared cloud drive: 36 real-world dashcam clips (24 tune, 12 locked test) spanning 7+ countries, day/night/rain/snow/fisheye, and 13 hard-negative traps (lights-off EVs, school bus red stop lights, amber snowplow, hazards, tunnel lights, billboards)
 15:10  B  [number]  Intel laptop, DL Streamer, YOLO11n detection only on a generated 720p test pattern (not real footage, not our full pipeline): CPU 52 FPS, GPU 166 FPS, NPU 104 FPS
 16:04  D  [number]  Frame-exact human ground truth complete for 38 clips (46 annotated rows: 26 tune, 12 strictly held-out test clips) ready for eval/score.py F1 / FPR / TTAL scoring
+17:02  D  [avoid]  Do NOT demo `day_uk_ambulance_overtake` until tree-shadow / car-paint false alarms (@ 0:03-0:15) are fixed and verified in Nextcloud `/outputs/`

@@ -1,8 +1,8 @@
 """Draws the decision on the frame so the jury can read it by eye.
 
-Only confident emergency vehicles are drawn (red box, cyan lightbar). Suspects and
-ordinary vehicles stay invisible unless switched on in config (overlay.draw_suspect,
-overlay.draw_idle_tracks), so the screen never fills with noise.
+Confident emergency vehicles get a red box and a cyan lightbar. At most one suspect (the
+strongest, from overlay.suspect_min_certainty up) gets an amber box, so the jury sees one
+vehicle go SUSPECT -> EMERGENCY. Ordinary vehicles stay invisible (overlay.draw_idle_tracks).
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Deque, Dict, Tuple
 import cv2
 import numpy as np
 
-from ai.evd.types import NONE, SUSPECT, FrameResult, VehicleResult
+from ai.evd.types import NONE, FrameResult, VehicleResult
 
 RED = (40, 40, 230)  # BGR
 AMBER = (0, 170, 255)
@@ -59,10 +59,17 @@ class Overlay:
             del self._pulse[gone]
 
         for v in res.candidates:
-            if v.state == NONE:
-                if self.cfg.get("draw_idle_tracks", False):
-                    _box(frame, v.box, GREY, thin)
-            elif v.state == SUSPECT and self.cfg.get("draw_suspect", False):
+            if v.state == NONE and self.cfg.get("draw_idle_tracks", False):
+                _box(frame, v.box, GREY, thin)
+        # At most a few suspects, the strongest, and only above a certainty: the demo shows one
+        # vehicle going SUSPECT -> EMERGENCY instead of a screen full of amber boxes. A vehicle
+        # whose lamps already flash but whose certainty is still under the report threshold
+        # counts as a suspect too.
+        if self.cfg.get("draw_suspect", False):
+            floor = self.cfg.get("suspect_min_certainty", 0.3)
+            suspects = sorted((v for v in res.candidates if v.state != NONE and v.confidence >= floor),
+                              key=lambda v: -v.confidence)[:int(self.cfg.get("max_suspects", 1))]
+            for v in suspects:
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)
         for v in res.vehicles:
             detail = "EMERGENCY %d%%" % round(v.confidence * 100)

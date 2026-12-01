@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "clip": "uk_red_light_emergency",
+  "video_file": "uk_red_light_emergency.mp4",
+  "split": "tune",
+  "fps": 25,
+  "frame_count": 2666,
+  "duration_s": 106.64,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 64.2,
+      "end_s": 71.64,
+      "start_frame": 1605,
+      "end_frame": 1791,
+      "notes": ""
+    },
+    {
+      "kind": "active",
+      "start_s": 77.12,
+      "end_s": 93.72,
+      "start_frame": 1928,
+      "end_frame": 2343,
+      "notes": ""
+    }
+  ],
+  "notes": "Hand-labelled by Wiktor. Original title: How To Deal With An Emergency Vehicle At A Red Light"
+}

@@ -5,8 +5,8 @@
     python ai/tools/run_clips.py --split test    # the locked test clips: final check only, never tune on them
     python ai/tools/run_clips.py --only pl_      # clips whose name contains "pl_"
 
-Expected results come from data/clips.md (D's table). Its timestamps are approximate, so
-the numbers here are a quick check; exact scores come from eval/score.py with D's labels.
+Expected results: exact labels from data/labels/<clip>.json (the Pulse labeller's files) when they
+exist, otherwise D's approximate table in data/clips.md. Exact scores come from eval/score.py.
 Per-frame outputs go to outputs/ (<clip>.jsonl + <clip>.debug.jsonl), ready for the viewer.
 """
 from __future__ import annotations
@@ -49,6 +49,23 @@ def read_expectations(path: Path) -> Dict[str, dict]:
     return rows
 
 
+def read_label_files(folder: Path) -> Dict[str, dict]:
+    """Exact labels written by the labeller: data/labels/<clip>.json."""
+    rows = {}
+    for path in sorted(folder.glob("*.json")):
+        try:
+            d = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        events = [e for e in d.get("events", []) if e.get("kind", "active") == "active"]
+        windows = [(float(e["start_s"]), float(e["end_s"])) for e in events]
+        name = d.get("clip") or path.stem
+        rows[name] = {"expected": "exact labels: " + (", ".join("%.1f-%.1f s" % w for w in windows) or "no event"),
+                      "split": str(d.get("split", "tune")).lower(), "windows": windows,
+                      "alert": bool(windows) and not d.get("no_event", False), "exact": True}
+    return rows
+
+
 def intervals(times: List[float], flags: List[bool]) -> List[Tuple[float, float]]:
     spans, start = [], None
     for t, on in zip(times, flags):
@@ -85,9 +102,10 @@ def summarise(name: str, debug_path: Path, exp: Optional[dict]) -> dict:
               "best_certainty": best, "states": dict(states), "top_reasons": reasons.most_common(3)}
     if exp:
         result.update(expected=exp["expected"], split=exp["split"])
+        margin = 0.0 if exp.get("exact") else MARGIN_S
         inside = [False] * len(times)
         for i, t in enumerate(times):
-            inside[i] = any(a - MARGIN_S <= t <= b + MARGIN_S for a, b in exp["windows"])
+            inside[i] = any(a - margin <= t <= b + margin for a, b in exp["windows"])
         if exp["alert"] is False:
             result["verdict"] = "OK (quiet)" if alert_s == 0 else "FALSE ALARM %.1f s" % alert_s
         elif exp["alert"] is True and exp["windows"]:
@@ -130,6 +148,7 @@ def main() -> int:
     args, extra = ap.parse_known_args()
 
     expectations = read_expectations(ROOT / "data" / "clips.md")
+    expectations.update(read_label_files(ROOT / "data" / "labels"))  # exact labels win
     clips = sorted(Path(args.clips).glob("*.mp4"))
     chosen = []
     for clip in clips:

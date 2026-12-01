@@ -83,7 +83,9 @@ motion:
 
 overlay:
   draw_idle_tracks: false # thin grey boxes on ordinary vehicles (debug only)
-  draw_suspect: false     # amber boxes on vehicles that might start flashing (debug only)
+  draw_suspect: true      # amber box on the strongest vehicle that might be an emergency
+  suspect_min_certainty: 0.3  # ...only from this certainty up
+  max_suspects: 1         # ...and at most this many at once
   sparkline: true
 
 runtime:

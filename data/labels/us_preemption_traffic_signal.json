@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "clip": "us_preemption_traffic_signal",
+  "video_file": "us_preemption_traffic_signal.mp4",
+  "split": "tune",
+  "fps": 29.97,
+  "frame_count": 1616,
+  "duration_s": 53.9205,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 7.1071,
+      "end_s": 36.036,
+      "start_frame": 213,
+      "end_frame": 1080,
+      "notes": ""
+    }
+  ],
+  "notes": "Hand-labelled by Wiktor. Original title: Traffic Signal Emergency Mode (also known as pre-emption)"
+}

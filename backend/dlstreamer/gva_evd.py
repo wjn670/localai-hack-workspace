@@ -52,6 +52,9 @@ def bgr_pixels(frame, log: bool = False):
                          strides=(stride, 3, 1))
 
 
+MAX_PRINTED_ERRORS = 5
+
+
 class GvaDetector:
     """Hands gvadetect's boxes to our Pipeline as if it were our own detector.
 
@@ -91,6 +94,7 @@ class EvdBridge:
         self.writers = ResultWriters(out_dir, clip)
         self.overlay = Overlay(self.cfg) if draw else None
         self._index = 0
+        self._errors = 0
         self._first_pts = None
         self._fps = 0.0
         self._last = time.perf_counter()
@@ -108,6 +112,15 @@ class EvdBridge:
         fps = info.fps_n / info.fps_d if info.fps_d and info.fps_n else self.cfg["runtime"]["fallback_fps"]
         return self._index / fps
 
+    def _report_error(self) -> None:
+        """Prints the first few errors in full, then only counts them (no terminal flood)."""
+        self._errors += 1
+        if self._errors <= MAX_PRINTED_ERRORS:
+            print("gva_evd: error on frame %d (the run goes on):" % self._index, file=sys.stderr)
+            traceback.print_exc()
+        elif self._errors == MAX_PRINTED_ERRORS + 1:
+            print("gva_evd: more errors, not printed (the run goes on)", file=sys.stderr)
+
     def process_frame(self, frame) -> bool:
         t = self._timestamp(frame)
         result = None
@@ -118,7 +131,7 @@ class EvdBridge:
                     self.detector.frame = frame
                     result = self.pipeline.process_frame(mat, t)
                 except Exception:  # one bad frame must never stop the run
-                    traceback.print_exc()
+                    self._report_error()
                     result = FrameResult(frame=self._index, t=t, width=mat.shape[1], height=mat.shape[0],
                                          devices=dict(self.pipeline.devices))
                 result.fps = self._fps
@@ -128,7 +141,7 @@ class EvdBridge:
                         self.overlay.video_fps = info.fps_n / info.fps_d if info.fps_d else 0.0
                     self.overlay.draw(mat, result)
         except Exception:
-            traceback.print_exc()
+            self._report_error()
         if result is None:  # the frame could not even be mapped: keep one JSON line per frame
             info = frame.video_info()
             result = FrameResult(frame=self._index, t=t, width=info.width, height=info.height,

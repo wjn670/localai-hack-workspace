@@ -29,12 +29,26 @@ else
   ENCODER="x264enc speed-preset=veryfast"
 fi
 
+# GStreamer's own messages go to a log file; the terminal gets a one-line summary.
+LOG="$OUT_DIR/$CLIP.gst.log"
+START=$(date +%s.%N)
+STATUS=0
 gst-launch-1.0 -e \
   filesrc location="$IN" ! decodebin3 ! videoconvert ! video/x-raw,format=BGR ! \
   gvadetect model="$MODEL" device="$DEVICE" threshold=0.25 ! queue ! \
   gvapython module="$ROOT/backend/dlstreamer/gva_evd.py" class=EvdBridge \
     kwarg="{\"out_dir\": \"$OUT_DIR\", \"clip\": \"$CLIP\", \"detector_device\": \"$DEVICE\"}" ! \
-  gvafpscounter ! videoconvert ! $ENCODER ! h264parse ! mp4mux ! \
-  filesink location="$OUT_DIR/$CLIP.mp4"
+  videoconvert ! $ENCODER ! h264parse ! mp4mux ! \
+  filesink location="$OUT_DIR/$CLIP.mp4" >"$LOG" 2>&1 || STATUS=$?
+END=$(date +%s.%N)
+FRAMES=$(wc -l < "$OUT_DIR/$CLIP.jsonl" 2>/dev/null || echo 0)
 
-echo "outputs: $OUT_DIR/$CLIP.mp4, $OUT_DIR/$CLIP.jsonl, $OUT_DIR/$CLIP.debug.jsonl"
+grep -h "^gva_evd:" "$LOG" || true
+awk -v f="$FRAMES" -v a="$START" -v b="$END" -v d="$DEVICE" 'BEGIN {
+  s = b - a; printf "DL Streamer: %d frames in %.1f s = %.1f FPS (detector on %s, start-up included)\n", f, s, f / (s > 0 ? s : 1), d }'
+if [ "$STATUS" -ne 0 ]; then
+  echo "GStreamer stopped with an error (full log: $LOG):" >&2
+  tail -n 25 "$LOG" >&2
+  exit "$STATUS"
+fi
+echo "outputs: $OUT_DIR/$CLIP.mp4, $OUT_DIR/$CLIP.jsonl, $OUT_DIR/$CLIP.debug.jsonl (log: $LOG)"

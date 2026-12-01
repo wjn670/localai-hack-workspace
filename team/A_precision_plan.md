@@ -35,7 +35,7 @@ honest F1 rises and "caught" drops by at most 5 points. Then x-ray by eye on 4 c
    night multiplier cap (floor 0.4) + roof band 0.08 together: false alarm 1118 -> 799 s/h but
    caught 67% -> 45%, F1 0.336 -> 0.326 (with the counter on top: 0.37, worse than counter alone).
    The trap clips barely changed. Single-switch runs (exp_emitter, exp_nightcap, exp_roofband)
-   decide whether any one of them is worth keeping alone.
+   decide whether any one is worth keeping alone; emitter alone: caught 43%, F1 0.332 (no).
 3. Bonnet boxes ignored: box in the bottom 45% touching the bottom and wider than half the frame,
    or wider than 85% of the frame (simulated: small extra gain).
 4. Track continuity: a track that re-matched by centre distance (a jump) starts its flash history

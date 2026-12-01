@@ -13,7 +13,13 @@ IN="${1:?usage: pipeline.sh <video.mp4> [output_dir]}"
 OUT_DIR="${2:-outputs}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEVICE="${EVD_DEVICE:-GPU}"
-MODEL="${EVD_MODEL:-$ROOT/ai/models/yolo11n_openvino_model/yolo11n.xml}"
+export PYTHONPATH="$ROOT:${PYTHONPATH:-}"
+# The detector from config (the one every measurement used: 960 px INT8 finds ~2x more far
+# vehicles), unless EVD_MODEL names another; the 640 px model if that file is missing.
+MODEL="${EVD_MODEL:-$ROOT/$(python3 -c 'import os; from ai.evd.config import load_config
+print(load_config(os.environ.get("EVD_CONFIG") or None)["detector"]["model"])')}"
+[ -f "$MODEL" ] || MODEL="$ROOT/ai/models/yolo11n_openvino_model/yolo11n.xml"
+echo "detector: ${MODEL#"$ROOT"/}"
 CLIP="$(basename "${IN%.*}")"
 
 mkdir -p "$OUT_DIR"
@@ -21,7 +27,6 @@ if [ "$(realpath -m "$OUT_DIR/$CLIP.mp4")" = "$(realpath -m "$IN")" ]; then
   echo "The output video would overwrite the input. Choose another output folder." >&2
   exit 2
 fi
-export PYTHONPATH="$ROOT:${PYTHONPATH:-}"
 
 if gst-inspect-1.0 vah264enc >/dev/null 2>&1; then
   ENCODER="vah264enc"

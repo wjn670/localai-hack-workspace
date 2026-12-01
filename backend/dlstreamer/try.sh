@@ -40,13 +40,27 @@ token() { local t="${1##*/s/}"; echo "${t%%[/?#]*}"; }
 remote_clips() {
   local url="$1"
   curl -s -m 20 -X PROPFIND -H "Depth: 1" -u "$(token "$url"):" "$(webdav "$url")/" \
-    | grep -o '<d:href>[^<]*\.mp4</d:href>' | sed 's#.*/##; s#\.mp4</d:href>##' | sort
+    | grep -oi '<d:href>[^<]*\.mp4</d:href>' | sed -E 's#</d:href>$##I; s#.*/##; s#\.mp4$##' | sort
 }
 
 # D's table in data/clips.md: | Name | URL | What happens | Expected result | Split |
+# clip_field <name> <3 = what happens | 4 = expected | 5 = split>
+clip_field() {
+  awk -F'|' -v n="$1" -v f="$(( $2 + 1 ))" \
+    '{gsub(/^ +| +$/, "", $2)} $2 == n {gsub(/^ +| +$/, "", $f); print $f; exit}' data/clips.md
+}
 expected() {
-  awk -F'|' -v n="$1" '{gsub(/^ +| +$/, "", $2)} $2 == n {gsub(/^ +| +$/, "", $5); gsub(/^ +| +$/, "", $6); print $5 " [" $6 "]"; exit}' \
-    data/clips.md
+  local want
+  want="$(clip_field "$1" 4)"
+  [ -n "$want" ] && echo "$want [$(clip_field "$1" 5)]"
+}
+kind() {
+  case "$(clip_field "$1" 4)" in
+    "NO ALERT"*) echo "trap" ;;
+    ALERT*) echo "ALERT" ;;
+    "") echo "?" ;;
+    *) echo "unsure" ;;
+  esac
 }
 
 pick() {
@@ -58,13 +72,15 @@ pick() {
     echo "$name"
     return
   fi
-  rows+=("" "$OTHER" "" "")
+  rows+=("" "" "$OTHER" "" "")
   for name in "${names[@]}"; do
-    rows+=("$([ -f "data/clips/$name.mp4" ] && echo yes)" "$name" "$(expected "$name")" "")
+    rows+=("$([ -f "data/clips/$name.mp4" ] && echo yes)" "$(kind "$name")" "$name"
+           "$(clip_field "$name" 3)" "$(expected "$name")")
   done
-  zenity --list --title="Pick a clip" --width=1100 --height=700 \
-    --column="Here" --column="Clip" --column="Expected (data/clips.md)" --column="" \
-    --print-column=2 "${rows[@]}" 2>/dev/null
+  zenity --list --title="Pick a clip   (logic: $LOGIC)" --width=1400 --height=750 \
+    --text="ALERT = an emergency vehicle should be detected. trap = nothing should be detected. Click a column title to sort." \
+    --column="Here" --column="Type" --column="Clip" --column="What happens" --column="Expected" \
+    --print-column=3 "${rows[@]}" 2>/dev/null
 }
 
 pick_file() {
@@ -111,10 +127,16 @@ run_one() {
   echo "report: $report"
   echo "video: outputs/$name.side.mp4 (left A = OpenCV, right B = DL Streamer)"
   play "outputs/$name.side.mp4"
-  SUMMARY="$name
-Expected:  ${want:-not in data/clips.md}
-$(grep -E '^(alerts [AB]|SAME|DIFFERENT)' "$report")"
+  # zenity reads the text as markup: escape &, < and >.
+  SUMMARY="$(printf '%s\nExpected:  %s\n%s\n\nlogic: %s' "$name" "${want:-not in data/clips.md}" \
+    "$(grep -E '^(alerts [AB]|SAME|DIFFERENT)' "$report")" "$LOGIC" \
+    | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
 }
+
+# Always test the newest code of this branch (A's logic arrives here through main).
+git pull --ff-only -q 2>/dev/null || echo "git pull failed: testing the code already on this laptop" >&2
+LOGIC="$(git log -1 --date=format:'%d.%m %H:%M' --format='%h, %cd: %s' -- ai config)"
+echo "logic (ai/ + config/): $LOGIC"
 
 if [ $# -gt 0 ]; then
   clip="$(fetch "$1" "")" && run_one "$clip"

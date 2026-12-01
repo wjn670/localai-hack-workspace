@@ -15,15 +15,11 @@ Stop any time with Ctrl+C, run again to continue. Needs only Python and git.
 from __future__ import annotations
 
 import argparse
-import base64
 import gzip
 import os
-import shutil
 import subprocess
 import sys
 import threading
-import urllib.error
-import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -116,18 +112,17 @@ def video(clip: str) -> Path:
     link = share_link()
     base, token = link.split("/s/", 1)
     token = token.split("/")[0].split("?")[0].split("#")[0]
-    request = urllib.request.Request("%s/public.php/webdav/clips/%s.mp4" % (base, clip), headers={
-        "Authorization": "Basic " + base64.b64encode((token + ":").encode()).decode(),
-        "User-Agent": "evd-label"})  # the share's server refuses Python's default name (403)
     print("downloading %s.mp4 ..." % clip, flush=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(".part")
-    try:
-        with urllib.request.urlopen(request, timeout=60) as source, part.open("wb") as target:
-            shutil.copyfileobj(source, target)
-    except urllib.error.URLError as error:
+    # curl, not urllib: it trusts the system's certificates, which some Python installs cannot find
+    result = subprocess.run(["curl", "--fail", "--location", "--silent", "--show-error", "--connect-timeout", "60",
+                             "--user", token + ":", "--output", str(part),
+                             "%s/public.php/webdav/clips/%s.mp4" % (base, clip)], capture_output=True)
+    if result.returncode:
         raise RuntimeError("cannot download %s.mp4 (%s). Check the internet and the link: it is the "
-                           "EVD_CLIPS_SHARE line in the .env file here." % (clip, error)) from error
+                           "EVD_CLIPS_SHARE line in the .env file here."
+                           % (clip, result.stderr.decode(errors="replace").strip()))
     part.replace(path)
     return path
 

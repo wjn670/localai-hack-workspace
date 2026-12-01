@@ -16,7 +16,7 @@ exec $DOCKER run --rm \
   --group-add "$(stat -c %g /dev/dri/renderD128)" \
   --group-add "$(stat -c %g /dev/accel/accel0)" \
   --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e EVD_DEVICE -e EVD_OVERLAY \
+  -e EVD_DEVICE -e EVD_OVERLAY -e EVD_CONFIG \
   -v "$ROOT:/work" -w /work \
   ${EVD_INPUT_DIR:+-v "$EVD_INPUT_DIR:/input:ro"} \
   ${EVD_OUTPUT_DIR:+-v "$EVD_OUTPUT_DIR:/output"} \

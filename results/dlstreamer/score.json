@@ -1,12 +1,11 @@
 {
-  "generated_at": "2026-12-01T17:02:30.521348+00:00",
+  "generated_at": "2026-12-01T17:03:32.453267+00:00",
   "outputs_dir": "results/dlstreamer",
   "labels_csv": "data/labels.csv",
-  "scored_clips": 4,
+  "scored_clips": 5,
   "missing_clips": [
     "day_au_fire_engine",
     "day_belfast_far",
-    "lowq_russia_pedestrian",
     "night_ambulance_trafficjam",
     "night_medicwest_oncoming",
     "pl_nieprzepuszczenie_karetki",
@@ -42,25 +41,25 @@
   "splits": {
     "tune": {
       "split": "tune",
-      "clips": 2,
-      "frames": 2553,
+      "clips": 3,
+      "frames": 3168,
       "tp": 512,
-      "fp": 816,
-      "fn": 114,
-      "tn": 1111,
-      "precision": 0.3855,
-      "recall": 0.8179,
-      "f1": 0.5241,
-      "fpr": 0.4235,
-      "events_total": 3,
+      "fp": 907,
+      "fn": 261,
+      "tn": 1488,
+      "precision": 0.3608,
+      "recall": 0.6624,
+      "f1": 0.4672,
+      "fpr": 0.3787,
+      "events_total": 4,
       "events_detected": 3,
-      "events_missed": 0,
+      "events_missed": 1,
       "mean_ttal_s": 0.1333,
       "median_ttal_s": 0.0,
       "trap_clips_total": 0,
       "trap_clips_false_alarm": 0,
-      "lightbar_rate": 0.9646,
-      "mean_fps": 35.4
+      "lightbar_rate": 0.9634,
+      "mean_fps": 55.4
     },
     "test": {
       "split": "test",
@@ -86,25 +85,25 @@
     },
     "all": {
       "split": "all",
-      "clips": 4,
-      "frames": 7500,
+      "clips": 5,
+      "frames": 8115,
       "tp": 2298,
-      "fp": 2565,
-      "fn": 583,
-      "tn": 2054,
-      "precision": 0.4725,
-      "recall": 0.7976,
-      "f1": 0.5935,
-      "fpr": 0.5553,
-      "events_total": 5,
+      "fp": 2656,
+      "fn": 730,
+      "tn": 2431,
+      "precision": 0.4639,
+      "recall": 0.7589,
+      "f1": 0.5758,
+      "fpr": 0.5221,
+      "events_total": 6,
       "events_detected": 5,
-      "events_missed": 0,
+      "events_missed": 1,
       "mean_ttal_s": 3.712,
       "median_ttal_s": 0.0,
       "trap_clips_total": 0,
       "trap_clips_false_alarm": 0,
-      "lightbar_rate": 0.9887,
-      "mean_fps": 46.2
+      "lightbar_rate": 0.9879,
+      "mean_fps": 56.1
     }
   },
   "per_clip": [
@@ -259,6 +258,40 @@
       "trap_false_alarm": false,
       "lightbar_rate": 0.945,
       "mean_fps": 83.3
+    },
+    {
+      "clip": "lowq_russia_pedestrian",
+      "split": "tune",
+      "kind": "active",
+      "frames": 615,
+      "duration_s": 20.533,
+      "time_source": "debug_jsonl",
+      "tp": 0,
+      "fp": 91,
+      "fn": 147,
+      "tn": 377,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "fpr": 0.1944,
+      "events_total": 1,
+      "events_detected": 0,
+      "events_missed": 1,
+      "ttal_s": null,
+      "ttals_s": [],
+      "events": [
+        {
+          "start_s": 3.8,
+          "end_s": 8.6667,
+          "detected": false,
+          "first_alert_s": null,
+          "ttal_s": null
+        }
+      ],
+      "is_trap_clip": false,
+      "trap_false_alarm": false,
+      "lightbar_rate": 0.9451,
+      "mean_fps": 95.5
     }
   ]
 }

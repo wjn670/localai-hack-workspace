@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Mark alerts as right or wrong on your share of the clips (team members C and D). Any laptop.
+
+    double-click label.cmd (Windows) or label.command (macOS), or:
+    python backend/label.py            # asks once whether you are C or D (macOS: python3)
+    python backend/label.py --list     # what is yours, what is done
+
+No detection runs here: the alerts come from A's saved results in git. For every clip the video is
+downloaded from the team share (once). One browser page (backend/dlstreamer/review.py) goes
+through all of them: "Save" sends your marks and shows the next clip.
+Marks go to results/feedback/ on the `backend` branch, whatever branch you are on: your own files
+and branch are not touched. C and D have different clips; a clip that already has marks is skipped.
+Stop any time with Ctrl+C, run again to continue. Needs only Python and git.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import os
+import subprocess
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend" / "dlstreamer"))
+from review import Review  # noqa: E402
+
+# A's results we mark: fixed, so everyone sees the same alerts and the split stays the same.
+RESULTS_COMMIT = "f404bd0"  # on origin/ai-wip
+LOGIC = "27ea49a"  # the code that produced them
+# Extra clips (videos in the share, sources in results/label_pool/SOURCES.md): same logic and settings.
+POOL_COMMIT = "d5f5d36"  # on origin/label-pool
+POOL = {"trap_sequential_workzone_lamps", "us_freeway_moveover_fail", "us_firetruck_pass_attempt",
+        "pl_karetka_autostrada", "night_rain_amr_code3", "de_rtw_night_jam", "us_police_suv_far_moveover",
+        "pt_ambulance_ahead", "us_firetruck_red_light", "trap_iowa_cop_no_lights", "trap_ni_night_cones",
+        "us_newark_firetrucks_roadside", "pl_policja_kia_roadside", "au_ambulance_freeway", "lowq_de_rtw_autobahn",
+        "uk_fire_engine_m48", "us_firetruck_far_intersection", "uk_paisley_fire_engine",
+        "trap_red_light_brake_lights", "trap_cayman_night_roadworks", "trap_night_overpass_signals"}
+MARKS = "results/feedback"  # on the backend branch
+LOCAL = ROOT / "outputs" / "label"  # not in git: downloads of A's results and your marks
+# Tune clips only (test clips are locked), split so both get about the same number of alerts.
+SHARES = {
+    "C": ["day_uk_ambulance_overtake", "trap_night_billboards", "trap_hazard_lights", "still_ambulance_shoulder",
+          "snow_ambulance_yielding", "fisheye_ny_ems", "night_medicwest_oncoming", "lowq_russia_pedestrian",
+          "trap_recovery_truck_roadworks", "trap_ambulance_lights_off",
+          "us_preemption_traffic_signal", "us_chp_highway_pullover",
+          "trap_sequential_workzone_lamps", "us_freeway_moveover_fail", "us_firetruck_pass_attempt",
+          "pl_karetka_autostrada", "night_rain_amr_code3", "de_rtw_night_jam", "us_police_suv_far_moveover",
+          "pt_ambulance_ahead", "us_firetruck_red_light", "trap_iowa_cop_no_lights", "trap_ni_night_cones"],
+    "D": ["still_dallas_police_roadside", "trap_brakelights_roadworks", "day_au_fire_engine",
+          "night_ambulance_trafficjam", "pl_straz_pozarna_czolowka", "trap_school_bus_red_lights",
+          "pl_przepuszczanie_karetki", "pl_nieprzepuszczenie_karetki", "us_firetruck_lights_no_siren",
+          "trap_seattle_dark_tunnel", "trap_flashing_yellow_turn",
+          "uk_red_light_emergency", "pl_policja_nieoznakowane_bmw",
+          "us_newark_firetrucks_roadside", "pl_policja_kia_roadside", "au_ambulance_freeway", "lowq_de_rtw_autobahn",
+          "uk_fire_engine_m48", "us_firetruck_far_intersection", "uk_paisley_fire_engine",
+          "trap_red_light_brake_lights", "trap_cayman_night_roadworks", "trap_night_overpass_signals"],
+}
+
+
+def git(*args: str, env: dict = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(ROOT)] + list(args), capture_output=True,
+                          env=dict(os.environ, **env) if env else None)
+
+
+def output(*args: str, env: dict = None) -> str:
+    result = git(*args, env=env)
+    if result.returncode:
+        raise RuntimeError(result.stderr.decode(errors="replace").strip())
+    return result.stdout.decode().strip()
+
+
+def sent_clips() -> set:
+    """Clips that already have marks from anyone, on the backend branch or on this computer."""
+    names = git("ls-tree", "--name-only", "origin/backend", MARKS + "/").stdout.decode().split()
+    names += [path.name for path in LOCAL.glob("*/*.json")]
+    return {Path(name).name.split("__")[0] for name in names}
+
+
+def send(path: Path, who: str) -> bool:
+    """Adds one file to the backend branch on GitHub without touching your branch or files."""
+    clip = path.name.split("__")[0]
+    index = {"GIT_INDEX_FILE": str(LOCAL / "send.index")}
+    error = ""
+    for _ in range(4):  # someone else may push at the same moment: try again on top of theirs
+        try:
+            output("fetch", "origin", "backend")
+            base = output("rev-parse", "origin/backend")
+            output("read-tree", base, env=index)
+            blob = output("hash-object", "-w", str(path))
+            output("update-index", "--add", "--cacheinfo", "100644,%s,%s/%s" % (blob, MARKS, path.name), env=index)
+            tree = output("write-tree", env=index)
+            commit = output("commit-tree", tree, "-p", base, "-m",
+                            "%s: review marks for %s (logic %s)" % (who, clip, LOGIC))
+            output("push", "origin", commit + ":refs/heads/backend")
+        except RuntimeError as problem:
+            error = str(problem)
+            continue
+        (LOCAL / "sent").mkdir(parents=True, exist_ok=True)
+        path.replace(LOCAL / "sent" / path.name)
+        print("sent: %s" % path.name)
+        return True
+    print("NOT sent, kept in %s and sent next time. git said:\n%s" % (path, error))
+    return False
+
+
+def share_link() -> str:
+    """The team's shared folder, asked once and kept in .env (never in git)."""
+    env = ROOT / ".env"
+    text = env.read_text(encoding="utf-8") if env.exists() else ""
+    for line in text.splitlines():
+        if line.startswith("EVD_CLIPS_SHARE="):
+            return line.split("=", 1)[1].strip()
+    link = input("Link to the shared clips folder (https://.../s/...): ").strip()
+    if "/s/" not in link:
+        sys.exit("That is not a share link.")
+    env.write_text(text + ("" if text.endswith("\n") or not text else "\n") + "EVD_CLIPS_SHARE=%s\n" % link,
+                   encoding="utf-8")
+    return link
+
+
+def video(clip: str) -> Path:
+    path = ROOT / "data" / "clips" / (clip + ".mp4")
+    if path.exists():
+        return path
+    link = share_link()
+    base, token = link.split("/s/", 1)
+    token = token.split("/")[0].split("?")[0].split("#")[0]
+    print("downloading %s.mp4 ..." % clip, flush=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    # curl, not urllib: it trusts the system's certificates, which some Python installs cannot find
+    result = subprocess.run(["curl", "--fail", "--location", "--silent", "--show-error", "--connect-timeout", "60",
+                             "--user", token + ":", "--output", str(part),
+                             "%s/public.php/webdav/clips/%s.mp4" % (base, clip)], capture_output=True)
+    if result.returncode:
+        raise RuntimeError("cannot download %s.mp4 (%s). Check the internet and the link: it is the "
+                           "EVD_CLIPS_SHARE line in the .env file here."
+                           % (clip, result.stderr.decode(errors="replace").strip()))
+    part.replace(path)
+    return path
+
+
+def alerts_file(clip: str) -> Path:
+    where = "%s:results/label_pool" % POOL_COMMIT if clip in POOL else "%s:results/latest/clips" % RESULTS_COMMIT
+    packed = git("show", "%s/%s.debug.jsonl.gz" % (where, clip))
+    if packed.returncode:
+        sys.exit("Cannot read A's results for %s. Run: git fetch origin" % clip)
+    path = LOCAL / (clip + ".debug.jsonl")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(gzip.decompress(packed.stdout))
+    return path
+
+
+def who_am_i(asked: str) -> str:
+    """C or D: from the command line, else asked once and remembered in .env."""
+    env = ROOT / ".env"
+    text = env.read_text(encoding="utf-8") if env.exists() else ""
+    saved = [line.split("=", 1)[1].strip() for line in text.splitlines() if line.startswith("EVD_LABEL_WHO=")]
+    who = (asked or (saved[-1] if saved else "")).upper()
+    while who not in SHARES:
+        who = input("Who are you, C or D? ").strip().upper()
+    if not saved or saved[-1] != who:
+        env.write_text(text + ("" if text.endswith("\n") or not text else "\n") + "EVD_LABEL_WHO=%s\n" % who,
+                       encoding="utf-8")
+    return who
+
+
+class Queue:
+    """Your clips still to do, one after another; the following video downloads in the background."""
+
+    def __init__(self, who: str, clips: list):
+        self.who, self.todo, self.total = who, list(clips), len(clips)
+        self.current = None  # (clip, out)
+        self.loading = None
+
+    def next(self):
+        """The next clip whose video can be downloaded; a missing video is skipped, not the end of the session."""
+        while self.todo:
+            clip = self.todo.pop(0)
+            if self.loading:
+                self.loading.join()
+            out = LOCAL / "unsent" / ("%s__%s.json" % (clip, LOGIC))
+            number = self.total - len(self.todo)
+            print("\n=== %d of %d: %s ===" % (number, self.total, clip), flush=True)
+            try:
+                path = video(clip)
+            except RuntimeError as error:
+                print("SKIPPED: %s\nIt comes back the next time you start, once the video is on the share." % error)
+                continue
+            return self.start(clip, out, path, number)
+        return None
+
+    def start(self, clip: str, out: Path, path: Path, number: int):
+        job = (path, alerts_file(clip), out, LOGIC, "%d / %d   %s" % (number, self.total, clip))
+        self.current = (clip, out)
+        if self.todo:
+            self.loading = threading.Thread(target=self.prefetch, args=(self.todo[0],), daemon=True)
+            self.loading.start()
+        return job
+
+    @staticmethod
+    def prefetch(clip: str):
+        try:
+            video(clip)
+        except Exception as error:  # it is tried again when its turn comes
+            print("background download of %s failed: %s" % (clip, error))
+
+    def after(self, saved: bool):
+        if saved:
+            send(self.current[1], self.who)
+        return self.next()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("who", nargs="?", default="", help="C or D (asked once if left out)")
+    ap.add_argument("--list", action="store_true", help="show your clips and which are done")
+    args = ap.parse_args()
+    if args.who and args.who.upper() not in SHARES:
+        ap.error("who must be C or D")
+
+    who = who_am_i(args.who)
+    if git("fetch", "origin").returncode:
+        print("git fetch failed (no internet?): newest marks of others may be missing")
+    for path in sorted(LOCAL.glob("unsent/*.json")):
+        send(path, who)
+    done = sent_clips()
+
+    mine = SHARES[who]
+    if args.list:
+        for clip in mine:
+            print("%-5s %s" % ("done" if clip in done else "todo", clip))
+        return 0
+    share_link()  # ask in the terminal now, not in the middle of a download
+    queue = Queue(who, [c for c in mine if c not in done])
+    first = queue.next()
+    if not first:
+        print("No clips left for %s." % who)
+        return 0
+    server = Review(*first, after=queue.after)
+    url = "http://127.0.0.1:%d/" % server.server_address[1]
+    print("opening %s   (leave this window open; Ctrl+C here stops)" % url, flush=True)
+    webbrowser.open(url)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+    print("\nDone for now.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except RuntimeError as error:
+        sys.exit(str(error))
+    except KeyboardInterrupt:
+        print("\nstopped; run the same command to continue")

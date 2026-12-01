@@ -15,7 +15,7 @@ Story and psychology for everyone: `team/STORY.md`.
 
 ## Rhythm
 - Sync every ~2 h: B merges lanes into main, runs `./run.sh` on a test clip, publishes to the jury repo;
-  outputs go to the shared Drive; D reviews them by eye and writes findings here.
+  A (`run_clips.py --video`) and B upload annotated `outputs/<clip>.mp4` (+ `.jsonl` / `.debug.jsonl`) to the shared Nextcloud `/outputs/` folder (via WebDAV using `EVD_CLIPS_SHARE`, same as `try.sh`); D reviews them by eye and writes findings here.
 - After each merge: 15 min Intel-laptop slot for A (FPS per device).
 - Feature freeze at **H-4**, demo freeze at **H-2** (`git tag demo`, backup video recorded).
 - Sleep in shifts: C/D keep labeling and checking while A or B rests.
@@ -51,7 +51,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | 2.5 | Speed: VA-API decode, detect every N frames, async, NPU classifier | B | todo | FPS table CPU / iGPU / NPU |
 | 2.6 | Overlay v2: state labels, certainty bar, pulse sparkline, FPS + devices | B (C designs) | todo | D understands it without explanation |
 | 2.7 | Viewer v2: pulse chart per vehicle, trap gallery mode | C | todo | gallery shows ≥4 traps |
-| 2.8 | Jury-eye review after every sync | D | todo | findings listed below |
+| 2.8 | Jury-eye review after every sync | D | doing (reviewing Nextcloud `/outputs/`) | findings listed below |
 
 ## Gate 3: polish + extras (H16-H20), then feature freeze at H-4
 | # | Task | Who | Status | Done when |
@@ -71,6 +71,7 @@ Story and psychology for everyone: `team/STORY.md`.
 ## Jury-eye findings (D adds; owner fixes)
 | Time | Clip @ second | What went wrong | Lane | Status |
 |---|---|---|---|---|
+| 17:02 | `day_uk_ambulance_overtake` @ 0:03, 0:05, 0:07, 0:09+ | Constant false alarms on almost every normal passing car before the ambulance ever appears (dappled tree shadows on red paint & sky-blue windshield glare crossing `v_min=140` -> fake `100% dark between, 2-6 Hz blue/red`; tested on logic `ff378bd` without `ev_v6`) | ai | todo |
 
 ## Open questions
 - [ ] Deadline / exact duration:

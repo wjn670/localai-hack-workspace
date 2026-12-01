@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.085Z",
+  "clip": "us_minneapolis_code3",
+  "video_file": "us_minneapolis_code3.mp4",
+  "split": "tune",
+  "fps": 30.0003,
+  "frame_count": 1247,
+  "duration_s": 41.5667,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "other"
+}

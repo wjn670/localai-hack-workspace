@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.074Z",
+  "clip": "pl_straz_pozarna_czolowka",
+  "video_file": "pl_straz_pozarna_czolowka.mp4",
+  "split": "tune",
+  "fps": 30,
+  "frame_count": 1124,
+  "duration_s": 37.4667,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 22.6,
+      "end_s": 24.4667,
+      "start_frame": 678,
+      "end_frame": 734,
+      "notes": ""
+    }
+  ]
+}

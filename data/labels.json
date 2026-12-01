@@ -1,0 +1,741 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.086Z",
+  "note": "Times in seconds from the first frame. start_frame/end_frame are 0-based and BOTH included.",
+  "clips": {
+    "day_au_fire_engine": {
+      "clip": "day_au_fire_engine",
+      "video_file": "day_au_fire_engine.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 1202,
+      "duration_s": 40.0667,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 31.4,
+          "end_s": 31.9667,
+          "start_frame": 942,
+          "end_frame": 959,
+          "notes": ""
+        }
+      ]
+    },
+    "day_belfast_far": {
+      "clip": "day_belfast_far",
+      "video_file": "day_belfast_far.mp4",
+      "split": "test",
+      "fps": 29.9697,
+      "frame_count": 702,
+      "duration_s": 23.4234,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 8.4084,
+          "end_s": 21.9553,
+          "start_frame": 252,
+          "end_frame": 658,
+          "notes": ""
+        }
+      ]
+    },
+    "day_uk_ambulance_overtake": {
+      "clip": "day_uk_ambulance_overtake",
+      "video_file": "day_uk_ambulance_overtake.mp4",
+      "split": "tune",
+      "fps": 30.0003,
+      "frame_count": 2070,
+      "duration_s": 69,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 24.2,
+          "end_s": 29.6667,
+          "start_frame": 726,
+          "end_frame": 890,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 34.3333,
+          "end_s": 42.8,
+          "start_frame": 1030,
+          "end_frame": 1284,
+          "notes": ""
+        }
+      ]
+    },
+    "fisheye_bucharest_rain": {
+      "clip": "fisheye_bucharest_rain",
+      "video_file": "fisheye_bucharest_rain.mp4",
+      "split": "test",
+      "fps": 59.9988,
+      "frame_count": 3617,
+      "duration_s": 60.2833,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 2.0667,
+          "end_s": 31.5667,
+          "start_frame": 124,
+          "end_frame": 1894,
+          "notes": ""
+        }
+      ]
+    },
+    "fisheye_ny_ems": {
+      "clip": "fisheye_ny_ems",
+      "video_file": "fisheye_ny_ems.mp4",
+      "split": "tune",
+      "fps": 30.0003,
+      "frame_count": 483,
+      "duration_s": 16.1,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 9.2333,
+          "end_s": 16.0667,
+          "start_frame": 277,
+          "end_frame": 482,
+          "notes": ""
+        }
+      ]
+    },
+    "lowq_russia_03": {
+      "clip": "lowq_russia_03",
+      "video_file": "lowq_russia_03.mp4",
+      "split": "test",
+      "fps": 25,
+      "frame_count": 1330,
+      "duration_s": 53.2,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 14.56,
+          "end_s": 33.88,
+          "start_frame": 364,
+          "end_frame": 847,
+          "notes": ""
+        }
+      ]
+    },
+    "lowq_russia_pedestrian": {
+      "clip": "lowq_russia_pedestrian",
+      "video_file": "lowq_russia_pedestrian.mp4",
+      "split": "tune",
+      "fps": 30.0489,
+      "frame_count": 615,
+      "duration_s": 20.4667,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": true,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 3.8,
+          "end_s": 8.6667,
+          "start_frame": 114,
+          "end_frame": 260,
+          "notes": ""
+        }
+      ]
+    },
+    "night_ambulance_trafficjam": {
+      "clip": "night_ambulance_trafficjam",
+      "video_file": "night_ambulance_trafficjam.mp4",
+      "split": "tune",
+      "fps": 25,
+      "frame_count": 750,
+      "duration_s": 30,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 0,
+          "end_s": 11.24,
+          "start_frame": 0,
+          "end_frame": 281,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 12.76,
+          "end_s": 18.2,
+          "start_frame": 319,
+          "end_frame": 455,
+          "notes": ""
+        }
+      ]
+    },
+    "night_medicwest_oncoming": {
+      "clip": "night_medicwest_oncoming",
+      "video_file": "night_medicwest_oncoming.mp4",
+      "split": "tune",
+      "fps": 30.0003,
+      "frame_count": 321,
+      "duration_s": 10.7,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 3.2667,
+          "end_s": 9.8,
+          "start_frame": 98,
+          "end_frame": 294,
+          "notes": ""
+        }
+      ]
+    },
+    "pl_nieprzepuszczenie_karetki": {
+      "clip": "pl_nieprzepuszczenie_karetki",
+      "video_file": "pl_nieprzepuszczenie_karetki.mp4",
+      "split": "tune",
+      "fps": 30.0003,
+      "frame_count": 977,
+      "duration_s": 32.5667,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 15.3333,
+          "end_s": 25.7333,
+          "start_frame": 460,
+          "end_frame": 772,
+          "notes": ""
+        }
+      ]
+    },
+    "pl_policja_nieoznakowane_bmw": {
+      "clip": "pl_policja_nieoznakowane_bmw",
+      "video_file": "pl_policja_nieoznakowane_bmw.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 1777,
+      "duration_s": 59.2333,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "other"
+    },
+    "pl_policja_skrzyzowanie": {
+      "clip": "pl_policja_skrzyzowanie",
+      "video_file": "pl_policja_skrzyzowanie.mp4",
+      "split": "test",
+      "fps": 30,
+      "frame_count": 1633,
+      "duration_s": 54.4333,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 5.3667,
+          "end_s": 7.1333,
+          "start_frame": 161,
+          "end_frame": 214,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 7.5333,
+          "end_s": 9.5667,
+          "start_frame": 226,
+          "end_frame": 287,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 15.7667,
+          "end_s": 26.3667,
+          "start_frame": 473,
+          "end_frame": 791,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 39.6333,
+          "end_s": 48.9333,
+          "start_frame": 1189,
+          "end_frame": 1468,
+          "notes": ""
+        }
+      ]
+    },
+    "pl_przepuszczanie_karetki": {
+      "clip": "pl_przepuszczanie_karetki",
+      "video_file": "pl_przepuszczanie_karetki.mp4",
+      "split": "tune",
+      "fps": 29.9697,
+      "frame_count": 1090,
+      "duration_s": 36.3697,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 19.9533,
+          "end_s": 24.8915,
+          "start_frame": 598,
+          "end_frame": 746,
+          "notes": ""
+        }
+      ]
+    },
+    "pl_straz_pozarna_czolowka": {
+      "clip": "pl_straz_pozarna_czolowka",
+      "video_file": "pl_straz_pozarna_czolowka.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 1124,
+      "duration_s": 37.4667,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 22.6,
+          "end_s": 24.4667,
+          "start_frame": 678,
+          "end_frame": 734,
+          "notes": ""
+        }
+      ]
+    },
+    "snow_ambulance_yielding": {
+      "clip": "snow_ambulance_yielding",
+      "video_file": "snow_ambulance_yielding.mp4",
+      "split": "tune",
+      "fps": 59.9401,
+      "frame_count": 1865,
+      "duration_s": 31.1144,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 9.059,
+          "end_s": 19.9366,
+          "start_frame": 543,
+          "end_frame": 1195,
+          "notes": ""
+        }
+      ]
+    },
+    "still_ambulance_shoulder": {
+      "clip": "still_ambulance_shoulder",
+      "video_file": "still_ambulance_shoulder.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 489,
+      "duration_s": 16.3,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 1.7,
+          "end_s": 10.3333,
+          "start_frame": 51,
+          "end_frame": 310,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 10.5,
+          "end_s": 14.8333,
+          "start_frame": 315,
+          "end_frame": 445,
+          "notes": ""
+        }
+      ]
+    },
+    "still_dallas_police_roadside": {
+      "clip": "still_dallas_police_roadside",
+      "video_file": "still_dallas_police_roadside.mp4",
+      "split": "tune",
+      "fps": 30.0003,
+      "frame_count": 5327,
+      "duration_s": 177.5667,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 73.0333,
+          "end_s": 82.9333,
+          "start_frame": 2191,
+          "end_frame": 2488,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 83.9667,
+          "end_s": 92.9,
+          "start_frame": 2519,
+          "end_frame": 2787,
+          "notes": ""
+        }
+      ]
+    },
+    "still_largo_police_overpass": {
+      "clip": "still_largo_police_overpass",
+      "video_file": "still_largo_police_overpass.mp4",
+      "split": "test",
+      "fps": 29.9697,
+      "frame_count": 209,
+      "duration_s": 6.9736,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 0,
+          "end_s": 5.7057,
+          "start_frame": 0,
+          "end_frame": 171,
+          "notes": ""
+        }
+      ]
+    },
+    "trap_amber_snowplow": {
+      "clip": "trap_amber_snowplow",
+      "video_file": "trap_amber_snowplow.mp4",
+      "split": "test",
+      "fps": 29.97,
+      "frame_count": 1489,
+      "duration_s": 49.683,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "trap-amber-work"
+    },
+    "trap_ambulance_lights_off": {
+      "clip": "trap_ambulance_lights_off",
+      "video_file": "trap_ambulance_lights_off.mp4",
+      "split": "tune",
+      "fps": 59.9413,
+      "frame_count": 1039,
+      "duration_s": 17.334,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "lights-off"
+    },
+    "trap_brakelights_roadworks": {
+      "clip": "trap_brakelights_roadworks",
+      "video_file": "trap_brakelights_roadworks.mp4",
+      "split": "tune",
+      "fps": 25,
+      "frame_count": 2197,
+      "duration_s": 87.88,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "trap-brake"
+    },
+    "trap_firetruck_lights_off": {
+      "clip": "trap_firetruck_lights_off",
+      "video_file": "trap_firetruck_lights_off.mp4",
+      "split": "test",
+      "fps": 30,
+      "frame_count": 459,
+      "duration_s": 15.3,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "lights-off"
+    },
+    "trap_flashing_yellow_turn": {
+      "clip": "trap_flashing_yellow_turn",
+      "video_file": "trap_flashing_yellow_turn.mp4",
+      "split": "tune",
+      "fps": 24,
+      "frame_count": 409,
+      "duration_s": 17.0417,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "trap-traffic-light"
+    },
+    "trap_hazard_lights": {
+      "clip": "trap_hazard_lights",
+      "video_file": "trap_hazard_lights.mp4",
+      "split": "tune",
+      "fps": 29.97,
+      "frame_count": 1003,
+      "duration_s": 33.4668,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "trap-turn-signal"
+    },
+    "trap_night_billboards": {
+      "clip": "trap_night_billboards",
+      "video_file": "trap_night_billboards.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 1192,
+      "duration_s": 39.7333,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "trap-billboard"
+    },
+    "trap_night_headlight_glare": {
+      "clip": "trap_night_headlight_glare",
+      "video_file": "trap_night_headlight_glare.mp4",
+      "split": "test",
+      "fps": 60,
+      "frame_count": 1803,
+      "duration_s": 30.05,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "other"
+    },
+    "trap_polish_police_lights_off": {
+      "clip": "trap_polish_police_lights_off",
+      "video_file": "trap_polish_police_lights_off.mp4",
+      "split": "test",
+      "fps": 23.9998,
+      "frame_count": 687,
+      "duration_s": 28.625,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "lights-off"
+    },
+    "trap_rain_traffic_lights": {
+      "clip": "trap_rain_traffic_lights",
+      "video_file": "trap_rain_traffic_lights.mp4",
+      "split": "test",
+      "fps": 58.825,
+      "frame_count": 1043,
+      "duration_s": 17.7306,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "trap-traffic-light"
+    },
+    "trap_recovery_truck_roadworks": {
+      "clip": "trap_recovery_truck_roadworks",
+      "video_file": "trap_recovery_truck_roadworks.mp4",
+      "split": "tune",
+      "fps": 30.0003,
+      "frame_count": 508,
+      "duration_s": 16.9333,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "trap-amber-work"
+    },
+    "trap_school_bus_red_lights": {
+      "clip": "trap_school_bus_red_lights",
+      "video_file": "trap_school_bus_red_lights.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 772,
+      "duration_s": 25.7333,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "other"
+    },
+    "trap_seattle_dark_tunnel": {
+      "clip": "trap_seattle_dark_tunnel",
+      "video_file": "trap_seattle_dark_tunnel.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 1798,
+      "duration_s": 59.9333,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "other"
+    },
+    "uk_red_light_emergency": {
+      "clip": "uk_red_light_emergency",
+      "video_file": "uk_red_light_emergency.mp4",
+      "split": "tune",
+      "fps": 25,
+      "frame_count": 2666,
+      "duration_s": 106.64,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 64.2,
+          "end_s": 71.64,
+          "start_frame": 1605,
+          "end_frame": 1791,
+          "notes": ""
+        },
+        {
+          "kind": "active",
+          "start_s": 77.12,
+          "end_s": 93.72,
+          "start_frame": 1928,
+          "end_frame": 2343,
+          "notes": ""
+        }
+      ]
+    },
+    "us_chp_highway_pullover": {
+      "clip": "us_chp_highway_pullover",
+      "video_file": "us_chp_highway_pullover.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 1364,
+      "duration_s": 45.4667,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "other"
+    },
+    "us_firetruck_lights_no_siren": {
+      "clip": "us_firetruck_lights_no_siren",
+      "video_file": "us_firetruck_lights_no_siren.mp4",
+      "split": "tune",
+      "fps": 30,
+      "frame_count": 1248,
+      "duration_s": 41.6,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 8.1,
+          "end_s": 34.6333,
+          "start_frame": 243,
+          "end_frame": 1039,
+          "notes": ""
+        }
+      ]
+    },
+    "us_lasvegas_firetruck_code3": {
+      "clip": "us_lasvegas_firetruck_code3",
+      "video_file": "us_lasvegas_firetruck_code3.mp4",
+      "split": "test",
+      "fps": 29.97,
+      "frame_count": 453,
+      "duration_s": 15.1151,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 0.8342,
+          "end_s": 11.7784,
+          "start_frame": 25,
+          "end_frame": 353,
+          "notes": ""
+        }
+      ]
+    },
+    "us_medicwest_intersection": {
+      "clip": "us_medicwest_intersection",
+      "video_file": "us_medicwest_intersection.mp4",
+      "split": "test",
+      "fps": 29.9697,
+      "frame_count": 737,
+      "duration_s": 24.5912,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 3.5369,
+          "end_s": 21.4881,
+          "start_frame": 106,
+          "end_frame": 644,
+          "notes": ""
+        }
+      ]
+    },
+    "us_minneapolis_code3": {
+      "clip": "us_minneapolis_code3",
+      "video_file": "us_minneapolis_code3.mp4",
+      "split": "tune",
+      "fps": 30.0003,
+      "frame_count": 1247,
+      "duration_s": 41.5667,
+      "fps_source": "ffprobe-pts",
+      "variable_frame_rate": false,
+      "no_event": true,
+      "events": [],
+      "no_event_kind": "other"
+    },
+    "us_preemption_traffic_signal": {
+      "clip": "us_preemption_traffic_signal",
+      "video_file": "us_preemption_traffic_signal.mp4",
+      "split": "tune",
+      "fps": 29.97,
+      "frame_count": 1616,
+      "duration_s": 53.9205,
+      "fps_source": "mp4-index",
+      "variable_frame_rate": false,
+      "no_event": false,
+      "events": [
+        {
+          "kind": "active",
+          "start_s": 7.1071,
+          "end_s": 36.036,
+          "start_frame": 213,
+          "end_frame": 1080,
+          "notes": ""
+        }
+      ]
+    }
+  }
+}

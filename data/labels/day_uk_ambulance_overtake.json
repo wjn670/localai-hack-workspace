@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.052Z",
+  "clip": "day_uk_ambulance_overtake",
+  "video_file": "day_uk_ambulance_overtake.mp4",
+  "split": "tune",
+  "fps": 30.0003,
+  "frame_count": 2070,
+  "duration_s": 69,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 24.2,
+      "end_s": 29.6667,
+      "start_frame": 726,
+      "end_frame": 890,
+      "notes": ""
+    },
+    {
+      "kind": "active",
+      "start_s": 34.3333,
+      "end_s": 42.8,
+      "start_frame": 1030,
+      "end_frame": 1284,
+      "notes": ""
+    }
+  ]
+}

@@ -19,3 +19,4 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 14:30  B  Intel laptop is Ubuntu 26.04 + Python 3.14.4 with GPU/NPU drivers; install DL Streamer from Intel apt repos (backend/dlstreamer/install.sh), Docker image as fallback.
 14:45  B  Intel apt repo for DL Streamer on Ubuntu 26 returns 403: use the Docker image intel/dlstreamer:2026.2.0-ubuntu24 (final release, not an rc).
 14:50  B  Clips for testing come from the team share into data/clips/ (same folder as A's run_clips.py); share link kept in .env, not in git. try.sh = pick clip, run both runners, compare with data/clips.md.
+16:04  D  Task 1.5 done: ground-truth labels for all 38 clips (26 tune, 12 locked test) in data/labels.csv, data/labels.json, and data/labels/<clip>.json + .csv with exact MP4 frame indices.

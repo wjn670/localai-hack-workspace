@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.072Z",
+  "clip": "pl_nieprzepuszczenie_karetki",
+  "video_file": "pl_nieprzepuszczenie_karetki.mp4",
+  "split": "tune",
+  "fps": 30.0003,
+  "frame_count": 977,
+  "duration_s": 32.5667,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 15.3333,
+      "end_s": 25.7333,
+      "start_frame": 460,
+      "end_frame": 772,
+      "notes": ""
+    }
+  ]
+}

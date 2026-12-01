@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.071Z",
+  "clip": "night_ambulance_trafficjam",
+  "video_file": "night_ambulance_trafficjam.mp4",
+  "split": "tune",
+  "fps": 25,
+  "frame_count": 750,
+  "duration_s": 30,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0,
+      "end_s": 11.24,
+      "start_frame": 0,
+      "end_frame": 281,
+      "notes": ""
+    },
+    {
+      "kind": "active",
+      "start_s": 12.76,
+      "end_s": 18.2,
+      "start_frame": 319,
+      "end_frame": 455,
+      "notes": ""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.081Z",
+  "clip": "trap_recovery_truck_roadworks",
+  "video_file": "trap_recovery_truck_roadworks.mp4",
+  "split": "tune",
+  "fps": 30.0003,
+  "frame_count": 508,
+  "duration_s": 16.9333,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "trap-amber-work"
+}

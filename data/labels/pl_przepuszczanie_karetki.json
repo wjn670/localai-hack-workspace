@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.073Z",
+  "clip": "pl_przepuszczanie_karetki",
+  "video_file": "pl_przepuszczanie_karetki.mp4",
+  "split": "tune",
+  "fps": 29.9697,
+  "frame_count": 1090,
+  "duration_s": 36.3697,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 19.9533,
+      "end_s": 24.8915,
+      "start_frame": 598,
+      "end_frame": 746,
+      "notes": ""
+    }
+  ]
+}

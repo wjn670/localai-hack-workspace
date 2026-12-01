@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.072Z",
+  "clip": "pl_policja_nieoznakowane_bmw",
+  "video_file": "pl_policja_nieoznakowane_bmw.mp4",
+  "split": "tune",
+  "fps": 30,
+  "frame_count": 1777,
+  "duration_s": 59.2333,
+  "fps_source": "mp4-index",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "other"
+}

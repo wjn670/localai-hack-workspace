@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T15:03:30.070Z",
+  "clip": "lowq_russia_pedestrian",
+  "video_file": "lowq_russia_pedestrian.mp4",
+  "split": "tune",
+  "fps": 30.0489,
+  "frame_count": 615,
+  "duration_s": 20.4667,
+  "fps_source": "ffprobe-pts",
+  "variable_frame_rate": true,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 3.8,
+      "end_s": 8.6667,
+      "start_frame": 114,
+      "end_frame": 260,
+      "notes": ""
+    }
+  ]
+}

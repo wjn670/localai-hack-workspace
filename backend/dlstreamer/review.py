@@ -56,8 +56,13 @@ class Review(ThreadingHTTPServer):
     """`after(saved)` (optional) is called when the user saves or skips a clip. It returns the next
     one as (video, debug, out, logic, title), or None when there is nothing left."""
 
-    def __init__(self, video: Path, debug: Path, out: Path, logic: str, title: str = "", after=None):
-        super().__init__(("127.0.0.1", 0), Handler)  # this computer only, any free port
+    def __init__(self, video: Path, debug: Path, out: Path, logic: str, title: str = "", after=None,
+                 port: int = 0):
+        try:
+            super().__init__(("127.0.0.1", port), Handler)  # this computer only; port 0 = any free one
+        except OSError:
+            super().__init__(("127.0.0.1", 0), Handler)
+        self.visited = False
         self.after = after
         self.saved = False
         self.load(video, debug, out, logic, title)
@@ -85,6 +90,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        self.server.visited = True
         if self.path == "/":
             self._send(PAGE.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/data":
@@ -153,17 +159,21 @@ def main() -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--logic", default="", help="version of the detection logic that made the debug file")
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--port", type=int, default=0, help="fixed port, so an open tab picks up the next clip")
     args = ap.parse_args()
     for path in (args.video, args.debug):
         if not path.is_file():
             print("review: not found: %s" % path)
             return 1
 
-    server = Review(args.video, args.debug, args.out, args.logic)
+    server = Review(args.video, args.debug, args.out, args.logic, port=args.port)
     url = "http://127.0.0.1:%d/" % server.server_address[1]
     print("review: %s   (press Save or Skip in the page)" % url, flush=True)
     if not args.no_browser:
-        webbrowser.open(url)
+        # With a fixed port, a tab left from the last clip reloads by itself: open one only if none does.
+        opener = threading.Timer(3.0 if args.port else 0.0, lambda: server.visited or webbrowser.open(url))
+        opener.daemon = True
+        opener.start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

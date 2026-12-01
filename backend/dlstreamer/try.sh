@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Try clips one after another on the Intel laptop.
+# Try clips one after another on the Intel laptop: pick the first one, the rest follow by
+# themselves (after Save/Skip in the review page, or when the player ends). Ctrl+C stops.
 # Pick a clip from the team's shared folder (downloaded once into data/clips/) or from disk,
 # run both runners (OpenCV and DL Streamer), see the alert times next to D's expected result
 # (data/clips.md), and watch both annotated videos side by side (left A = OpenCV, right B = DL Streamer).
@@ -89,11 +90,18 @@ pick() {
     --print-column=3 "${rows[@]}" 2>/dev/null
 }
 
-# The clip after this one in the list (empty after the last one).
+marked() { compgen -G "results/feedback/${1}__*.json" >/dev/null; }
+
+# The next clip after this one in the list that still needs marks: test clips are locked and
+# marked ones are done (empty when there is none).
 next_clip() {
-  local i
-  for ((i = 0; i + 1 < ${#NAMES[@]}; i++)); do
-    [ "${NAMES[i]}" = "$1" ] && { echo "${NAMES[i + 1]}"; return; }
+  local i after=0
+  for ((i = 0; i < ${#NAMES[@]}; i++)); do
+    if [ $after = 1 ] && ! is_test "${NAMES[i]}" && ! marked "${NAMES[i]}"; then
+      echo "${NAMES[i]}"
+      return
+    fi
+    [ "${NAMES[i]}" = "$1" ] && after=1
   done
 }
 
@@ -123,7 +131,7 @@ fetch() {
 play() {
   [ -f "$1" ] || return
   if command -v vlc >/dev/null 2>&1; then
-    vlc --play-and-exit "$1" >/dev/null 2>&1 &
+    vlc --play-and-exit "$1" >/dev/null 2>&1
   else
     firefox "$1" >/dev/null 2>&1 &
   fi
@@ -206,7 +214,8 @@ review_clip() {
     echo "review: $name is a locked test clip, watch only (no marking)"
     return 0
   fi
-  python3 backend/dlstreamer/review.py "$video" "outputs/gst/$name.debug.jsonl" "$out" --logic "$logic" || return 0
+  # A fixed port: the same browser tab shows one clip after another.
+  python3 backend/dlstreamer/review.py "$video" "outputs/gst/$name.debug.jsonl" "$out" --logic "$logic"     --port 8765 || return 0
   python3 -c 'import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 print("    MARKS: " + (", ".join("%s %s" % ("#%s" % m["track_id"] if m["track_id"] else "drawn box", m["verdict"]) for m in d["marks"]) or "none"))
@@ -304,6 +313,7 @@ overlay_options() {
   echo "overlay: $EVD_OVERLAY   compare: $COMPARE   push JSON: $PUSH   upload to share: $UPLOAD"
 }
 
+trap 'echo; echo "stopped"; exit 130' INT
 overlay_options
 URL="$(share_url)"
 NAMES=()
@@ -323,36 +333,12 @@ while true; do
   RESULT=""
   run_one "$clip"
   log_result
-  name="$(basename "${clip%.*}")"
-  [ "$REVIEW" = 1 ] && review_clip "$name" "$clip"
-  if has_window; then
-    # "Next clip" runs the following one in the list. An extra button prints its label.
-    quit=0
-    buttons=(--extra-button="Pick another")
-    is_test "$name" || buttons+=(--extra-button="Mark errors")
-    echo "waiting for your choice in the Result window"
-    while true; do
-      # zenity reads the text as markup: escape &, < and >.
-      answer="$(zenity --question --width=750 --title="Result" --cancel-label="Quit" \
-        --ok-label="Next clip${following:+: $following}" "${buttons[@]}" \
-        --text="$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$RESULT")" 2>/dev/null)"
-      rc=$?
-      case "$answer" in
-        "Mark errors") review_clip "$name" "$clip" ;;
-        "Pick another") break ;;
-        *) if [ $rc -eq 0 ]; then NEXT="$following"; else quit=1; fi; break ;;
-      esac
-    done
-    [ $quit -eq 0 ] || break
-  else
-    echo "$RESULT"
-    if [ "$REVIEW" != 1 ]; then
-      read -r -p "Mark errors on this clip? [y/N] " mark
-      [ "$mark" = "y" ] && review_clip "$name" "$clip"
-    fi
-    read -r -p "Next clip? [y/N] " again
-    [ "$again" = "y" ] || break
-  fi
+  [ "$REVIEW" = 1 ] && review_clip "$(basename "${clip%.*}")" "$clip"
+  # No questions between clips: the following one starts by itself.
+  [ -n "$following" ] || { echo "No more clips in the list."; break; }
+  echo
+  echo "next: $following   (Ctrl+C stops)"
+  NEXT="$following"
 done
 wait  # background uploads and downloads
 echo "All results: outputs/feedback.md   C's scores: outputs/score.txt"

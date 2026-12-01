@@ -233,9 +233,18 @@ function send(path, body, done) {
     .then(answer => {
       dirty = false;
       if (answer.next) location.reload();
-      else document.body.innerHTML = "<main><b>" + done + " Nothing left here: you can close this tab.</b></main>";
+      else waitForNext(done);
     })
     .catch(e => { sending = false; $("title").textContent = data.title; alert("Not sent: " + e.message + " (look at the terminal)"); });
+}
+// try.sh starts a new program for the next clip on the same address: wait for it, then reload.
+function waitForNext(done) {
+  document.body.innerHTML = "<main><b>" + done + " Leave this tab open: the next clip appears here by itself. " +
+    "If nothing is left, close it.</b></main>";
+  let gone = false;  // the old program must stop first
+  setInterval(() => fetch("/data", { cache: "no-store" })
+    .then(() => { if (gone) location.reload(); })
+    .catch(() => { gone = true; }), 1000);
 }
 $("save").onclick = () => send("/save", { note: $("note").value.trim(), marks: [...marks.values()] }, "Saved.");
 $("skip").onclick = () => send("/skip", {}, "Skipped.");

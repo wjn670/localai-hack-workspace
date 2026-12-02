@@ -2,6 +2,8 @@
 
 Everything below runs on the Intel Core Ultra laptop (Ubuntu) from the repo folder, through the same
 `./run.sh` the jury uses: DL Streamer, YOLO on the iGPU, CLIP on the NPU, flash analysis on the CPU.
+The vehicle lock (`ai/evd/lock.py`) is on in every run (`config/default.yaml`); only check.sh's
+"before" run switches it off, because that run is the old logic to compare against.
 
 ## Once
 ```bash
@@ -32,7 +34,7 @@ A "CHECK" line in its table means a clip did not do what its label says: pick an
 ## Tests (for us)
 | Command | What |
 |---|---|
-| `bash backend/dlstreamer/watch.sh` | pick a video and switches in a window (SUSPECT box, grey boxes on every vehicle, lightbar, CLIP, lock), watch the result; same video + switches + code = replayed at once |
+| `bash backend/dlstreamer/watch.sh` | pick a video and switches in a window (SUSPECT box, grey boxes on every vehicle, lightbar, CLIP; the vehicle lock is always on), watch the result; same video + switches + code = replayed at once |
 | `bash backend/dlstreamer/check.sh 5` | quality on the first 5 reviewed clips: "before" (no CLIP, no evidence counter) vs "after" (today), scored against the team's review marks, with FPS |
 | `bash backend/dlstreamer/check.sh` | the same on every reviewed clip (long) |
 | `bash backend/dlstreamer/check.sh backend/dlstreamer/lock_on.yaml` | + a third run with these settings, judged against "after" |

@@ -136,7 +136,10 @@ class LockManager:
         return None
 
     def update(self, result: FrameResult, alive: Set[int], seen_ago: Dict[int, float], flashes: Dict[int, FlashFeatures],
-               passed: Set[int], divs: Dict[int, float], dt: float) -> None:
+               passed: Set[int], divs: Dict[int, float], dt: float, vetoed: Set[int] = frozenset()) -> None:
+        """`vetoed`: vehicles the CLIP check (looks ordinary) or a camera rule turned down this frame.
+        They build no lock evidence and a lock never reports them: the lock bridges gaps, it does not
+        overrule those checks."""
         c, fc, t = self.c, self.fc, result.t
         width, height = result.width, result.height
         # Dropped tracks: a lock waits as a ghost, unless the vehicle left at the frame edge.
@@ -173,7 +176,8 @@ class LockManager:
                 and brightness.get(v.track_id, 0.0) <= brightness.get(tid, 1e9)
                 and synced(rhythms.get(v.track_id), rhythms.get(tid) or other.rhythm, c["sync_corr"])
                 for tid, other in self._prev.items())
-            evidence = visible and (v.track_id in passed or flash.flashing)
+            vetoed_now = v.track_id in vetoed
+            evidence = visible and not vetoed_now and (v.track_id in passed or flash.flashing)
             if evidence and not (lk.locked is False and (reflection or lit_by_lock)):
                 weight = evidence_weight(fc, v.lf, v.colors)
                 if v.lf.get("area", 0.0) >= fc["evidence_big_lamp_area"]:
@@ -210,7 +214,7 @@ class LockManager:
                 result.vehicles.remove(v)
                 result.candidates.append(v)
                 v.reason = "lit up by the locked emergency vehicle beside it (flashes in its rhythm)"
-            if not visible:
+            if not visible or vetoed_now:
                 if v in result.vehicles:
                     result.vehicles.remove(v)
                     result.candidates.append(v)

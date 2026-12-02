@@ -281,6 +281,7 @@ class Pipeline:
         if self.looks is not None:
             self._update_looks(frame_bgr, t, [(tr, v) for tr, v, _ in analysed])
 
+        vetoed = set()  # turned down by the CLIP check or a camera rule: the lock must not report them either
         for tr, vehicle, follow in analysed:
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
             # building up in the background, invisible, until it is strong enough.
@@ -297,6 +298,8 @@ class Pipeline:
                 typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
             needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
+            if blocked:
+                vetoed.add(tr.id)
             if reported and blocked:
                 reported = False
                 vehicle.reason = "flashes, but looks like an ordinary vehicle (%.2f)" % vehicle.type_score
@@ -304,6 +307,7 @@ class Pipeline:
                 why_not = self._not_a_vehicle_ahead(vehicle, follow, width, height)
                 if why_not:
                     reported, vehicle.reason = False, why_not
+                    vetoed.add(tr.id)
             (result.vehicles if reported else result.candidates).append(vehicle)
 
         self._sync_features(result, signals)
@@ -315,7 +319,7 @@ class Pipeline:
             self._apply_evidence(result, dt, divs)
         if self.lock is not None:
             seen_ago = {tr.id: t - tr.last_seen_t for tr in tracks}
-            self.lock.update(result, alive, seen_ago, flashes, passed, divs, dt)
+            self.lock.update(result, alive, seen_ago, flashes, passed, divs, dt, vetoed)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)
         return result

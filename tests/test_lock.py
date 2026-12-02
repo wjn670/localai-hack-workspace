@@ -30,8 +30,12 @@ def bar(hz, phase=0.0, colours=(BLUE, RED)):
             Lamp((0.56, -0.09, 0.32, 0.09), colours[1], hz, phase + 0.5, 0.5, T_ON, T_OFF)]
 
 
-def test_lock_off_is_todays_behaviour():
-    pipeline, rows = run(load_config())
+def test_lock_is_on_by_default():
+    assert Pipeline(load_config()).lock is not None
+
+
+def test_lock_off_changes_nothing_in_the_output():
+    pipeline, rows = run(load_config(overrides={"lock": {"enabled": False}}))
     assert pipeline.lock is None
     for _, result, _ in rows:
         for v in json.loads(json.dumps(result.to_debug()))["vehicles"]:

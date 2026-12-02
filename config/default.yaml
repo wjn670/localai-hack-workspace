@@ -144,7 +144,7 @@ runtime:
 # Vehicle lock (ai/evd/lock.py): a vehicle that flashed like a beacon long
 # enough stays alerted through short gaps; vehicles lit up by it need more evidence.
 lock:
-  enabled: false
+  enabled: true            # on for every run (demo, jury's run.sh, watch.sh, check.sh 'after')
   on_s: 1.5               # seconds of weighted flash evidence to lock (real beacons: 4.4 s on average, false 1.1 s)
   hold_s: 3.0             # a visible locked vehicle stays reported this long after its last evidence
   dark_s: 1.0             # visible with no lit flashing lamp this long (flash.lit_recent_s): lights off, unlock

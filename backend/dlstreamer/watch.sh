@@ -5,7 +5,8 @@
 #   bash backend/dlstreamer/watch.sh <video.mp4>     # one video, default switches, no window
 #
 # A window lists data/clips/ (or another video from disk), then switches for what is drawn and
-# what runs: SUSPECT boxes, grey boxes on ordinary vehicles, lightbar box, CLIP check, vehicle lock.
+# what runs: SUSPECT boxes, grey boxes on ordinary vehicles, lightbar box, CLIP check. The vehicle lock
+# is always on (config/default.yaml), as in every run.
 # The video goes through ./run.sh (DL Streamer, as the jury runs it) and plays when ready;
 # close the player to pick the next one. Cancel stops. Without zenity: questions in the terminal.
 # Output: outputs/watch/<clip>/<clip>.mp4 (+ .jsonl, .debug.jsonl).
@@ -51,11 +52,10 @@ pick_switches() {
       TRUE suspect "amber SUSPECT box on the strongest vehicle not alerted yet" \
       FALSE idle "thin grey boxes on every ordinary vehicle (debug)" \
       TRUE lightbar "cyan LIGHTBAR box and the light-pulse graph" \
-      TRUE clip "CLIP check: vehicles that look ordinary never alert" \
-      FALSE lock "vehicle lock (A's; measured, off by default)" 2>/dev/null || echo "$DEFAULTS"
+      TRUE clip "CLIP check: vehicles that look ordinary never alert" 2>/dev/null || echo "$DEFAULTS"
   else
     local ans
-    read -r -p "switches [$DEFAULTS] (+ idle, lock; empty = default): " ans
+    read -r -p "switches [$DEFAULTS] (+ idle; empty = default): " ans
     echo "${ans:-$DEFAULTS}"
   fi
 }
@@ -67,8 +67,7 @@ run_one() {
   out="outputs/watch/$clip"
   settings="outputs/watch/settings.yaml"
   yes_no() { [[ "$on" == *" $1 "* ]] && echo "$2" || echo "$3"; }
-  printf 'looks:\n  enabled: %s\nlock:\n  enabled: %s\n' \
-    "$(yes_no clip true false)" "$(yes_no lock true false)" > "$settings"
+  printf 'looks:\n  enabled: %s\nlock:\n  enabled: true\n' "$(yes_no clip true false)" > "$settings"
   export EVD_OVERLAY="suspect=$(yes_no suspect 1 0),idle=$(yes_no idle 1 0),lightbar=$(yes_no lightbar 1 0)"
   echo "=== $clip  [$2] ==="
   # Same video, switches and code as last time: play the saved result, no new run.
@@ -81,11 +80,14 @@ run_one() {
     EVD_CONFIG="$settings" ./run.sh "$video" "$out" > "$out.log" 2>&1 &
     local pid=$!
     while kill -0 "$pid" 2>/dev/null; do  # progress: frames written so far
-      printf "   working... %s frames" "$(wc -l < "$out/$clip.debug.jsonl" 2>/dev/null || echo 0)"
+      printf "
+   working... %s frames" "$(wc -l < "$out/$clip.debug.jsonl" 2>/dev/null || echo 0)"
       sleep 1
     done
     wait "$pid"; local status=$?
-    printf "%40s" ""
+    printf "
+%40s
+" ""
     if [ $status -ne 0 ] || [ ! -f "$out/$clip.mp4" ]; then
       echo "   failed, see $out.log"
       has_window && zenity --error --text="Run failed, see $out.log" 2>/dev/null

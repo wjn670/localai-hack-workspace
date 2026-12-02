@@ -1,4 +1,5 @@
-# Today's config with the vehicle lock switched on (ai/evd/lock.py), for the Intel check:
+# The vehicle lock is now on in config/default.yaml for every run, so this file changes nothing
+# any more; kept so old commands still work. Was: today's config with the lock on, for the Intel check:
 #   bash backend/dlstreamer/check.sh backend/dlstreamer/lock_on.yaml
 # The lock's own values come from config/default.yaml (A tunes them there).
 lock:

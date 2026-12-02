@@ -35,7 +35,7 @@ time-to-alert is what a car would get live. Every threshold is in `config/defaul
 | `ai/evd/fusion.py` | state machine, certainty, evidence counter |
 | `ai/evd/looks.py` | CLIP "looks like an emergency vehicle" check (OpenVINO, no training) |
 | `ai/evd/windscreen.py` | lamps that stay put while the vehicle moves = reflection on our windscreen |
-| `ai/evd/lock.py` | vehicle lock through short gaps (measured, off by default) |
+| `ai/evd/lock.py` | vehicle lock through short gaps (on in every run) |
 | `backend/run_dev.py` | runner with OpenCV + OpenVINO (any laptop) |
 | `backend/dlstreamer/` | DL Streamer pipeline (`gvadetect` + `gvapython` calling `ai/evd`), Docker image, Intel checks |
 

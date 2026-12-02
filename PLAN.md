@@ -51,6 +51,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | 2.5 | Speed: VA-API decode, detect every N frames, async, NPU classifier | B | todo | FPS table CPU / iGPU / NPU |
 | 2.6 | Overlay v2: state labels, certainty bar, pulse sparkline, FPS + devices | B (C designs) | todo | D understands it without explanation |
 | 2.7 | Viewer v2: pulse chart per vehicle, trap gallery mode | C | todo | gallery shows ≥4 traps |
+| 2.8 | Vehicle lock (A1-A4, team/LOCK_PLAN.md): code + tests on ai-lock, measured, stays off | A | done, off (replay: no variant passes the rule) | check_marks better than main |
 | 2.8 | Jury-eye review after every sync | D | doing (reviewing Nextcloud `/outputs/`) | findings listed below |
 
 ## Gate 3: polish + extras (H16-H20), then feature freeze at H-4

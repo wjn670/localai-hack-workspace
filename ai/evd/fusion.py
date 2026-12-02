@@ -65,6 +65,17 @@ class TrackFusion:
             self._since = t
 
 
+def evidence_weight(c: dict, lf: dict, colors: list) -> float:
+    """How much one second of passing the report gate counts: a big lamp group more, a small
+    glint or a red-only light (brake lights, traffic lights) less. Shared by EvidenceCounter and
+    the vehicle lock (lock.py)."""
+    big = lf.get("area", 0.0) >= c["evidence_big_lamp_area"]
+    weight = c["evidence_big_lamp_weight"] if big else c["evidence_small_lamp_weight"]
+    if colors == ["red"]:
+        weight *= c["evidence_red_only_weight"]
+    return weight
+
+
 class EvidenceCounter:
     """Seconds of evidence that this vehicle carries a flashing beacon. One per tracked vehicle.
 
@@ -80,13 +91,11 @@ class EvidenceCounter:
         self.level = 0.0
         self.on = False
 
-    def update(self, passed: bool, lf: dict, colors: list, dt: float) -> bool:
+    def update(self, passed: bool, lf: dict, colors: list, dt: float, div: float = 1.0) -> bool:
+        """`div` > 1 slows the filling (a vehicle next to a locked emergency vehicle, lit by it)."""
         c = self.c
         if passed:
-            big = lf.get("area", 0.0) >= c["evidence_big_lamp_area"]
-            weight = c["evidence_big_lamp_weight"] if big else c["evidence_small_lamp_weight"]
-            if colors == ["red"]:
-                weight *= c["evidence_red_only_weight"]
+            weight = evidence_weight(c, lf, colors) / div
             self.level = min(self.level + weight * dt, c["evidence_cap_s"])
         else:
             self.level = max(self.level - c["evidence_drain"] * dt, 0.0)

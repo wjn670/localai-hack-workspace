@@ -21,6 +21,7 @@ import numpy as np
 from .config import load_config
 from .flash import FlashAnalyzer
 from .fusion import EvidenceCounter, TrackFusion
+from .lock import LockManager
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
 from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
@@ -68,6 +69,8 @@ class Pipeline:
         self._last_det_frame = -10 ** 9
         self._last_t: Optional[float] = None
         self._alert = False
+        # Vehicle lock (lock.py, team/LOCK_PLAN.md): None while switched off.
+        self.lock = LockManager(self.cfg) if self.cfg.get("lock", {}).get("enabled", False) else None
 
     def _not_a_vehicle_ahead(self, vehicle: VehicleResult, follow: Optional[float], width: int,
                              height: int) -> Optional[str]:
@@ -91,17 +94,17 @@ class Pipeline:
         """The same flashing lamps can fall inside two overlapping vehicles (an ambulance passing
         in front of a car). They belong to the vehicle where they sit at the top, like a lightbar;
         the other vehicle loses that evidence and goes back to NONE."""
-        lit = [v for v in result.vehicles + result.candidates if v.state != NONE and v.lightbar_box]
+        lit = [v for v in result.vehicles + result.candidates if v.state != NONE and v.lamp_box]
         if len(lit) < 2:
             return
         def fit(v: VehicleResult) -> float:
-            b, lb = v.box, v.lightbar_box
+            b, lb = v.box, v.lamp_box
             rel = ((lb[1] + lb[3]) / 2.0 - b[1]) / max(b[3] - b[1], 1.0)
             return abs(rel - self.cfg["fusion"]["lightbar_rel_y"])
         losers = set()
         for i, a in enumerate(lit):
             for b in lit[i + 1:]:
-                if overlap_of_smaller(a.lightbar_box, b.lightbar_box) < 0.5:
+                if overlap_of_smaller(a.lamp_box, b.lamp_box) < 0.5:
                     continue
                 losers.add(id(b) if fit(a) <= fit(b) else id(a))
         if not losers:
@@ -112,15 +115,17 @@ class Pipeline:
                 result.candidates.append(v)
         for v in result.candidates:
             if id(v) in losers:
-                v.state, v.confidence, v.lightbar_box = NONE, 0.0, None
+                v.state, v.confidence, v.lightbar_box, v.lamp_box = NONE, 0.0, None, None
                 v.reason = "flashing lamps belong to an overlapping vehicle"
                 self._states[v.track_id].fusion.reset()
 
-    def _apply_evidence(self, result: FrameResult, dt: float) -> None:
+    def _apply_evidence(self, result: FrameResult, dt: float, divs: Optional[Dict[int, float]] = None) -> None:
         """Report only vehicles whose evidence counter is on (fusion.evidence_counter). A vehicle
         the counter keeps while it briefly fails the gate is reported as HOLD. A vehicle that just
         lost shared lamps to an overlapping one keeps its evidence: resetting it measurably dropped
-        the real emergency vehicle at the moments it passes another car."""
+        the real emergency vehicle at the moments it passes another car. `divs`: slower evidence for
+        vehicles lit up by a locked emergency vehicle (lock.py)."""
+        divs = divs or {}
         passed = {id(v) for v in result.vehicles}
         reported, others = [], []
         for v in result.vehicles + result.candidates:
@@ -128,7 +133,7 @@ class Pipeline:
             if st is None:
                 others.append(v)
                 continue
-            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt):
+            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt, divs.get(v.track_id, 1.0)):
                 if v.state not in ACTIVE_STATES:
                     v.state = HOLD
                 reported.append(v)
@@ -245,7 +250,7 @@ class Pipeline:
                     vehicle.lf["lamp_follow"] = round(follow, 3)
                 signals[tr.id] = flash.lamp_signal
                 if state != NONE:
-                    vehicle.lightbar_box = flash.lightbar_box
+                    vehicle.lightbar_box, vehicle.lamp_box = flash.lightbar_box, flash.lamp_box
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
             # building up in the background, invisible, until it is strong enough.
             fc = cfg["fusion"]
@@ -260,8 +265,14 @@ class Pipeline:
 
         self._sync_features(result, signals)
         self._resolve_shared_lamps(result)
+        passed = {v.track_id for v in result.vehicles}  # through the report gate this frame
+        flashes = {tid: self._states[tid].last for tid in signals}  # analysed in this frame
+        divs = self.lock.divisors(result.vehicles + result.candidates, flashes) if self.lock is not None else {}
         if cfg["fusion"].get("evidence_counter", False):
-            self._apply_evidence(result, dt)
+            self._apply_evidence(result, dt, divs)
+        if self.lock is not None:
+            seen_ago = {tr.id: t - tr.last_seen_t for tr in tracks}
+            self.lock.update(result, alive, seen_ago, flashes, passed, divs, dt)
         result.emergency_active = bool(result.vehicles)
         self._alert = any(v.state != NONE for v in result.vehicles + result.candidates)
         return result

@@ -143,16 +143,21 @@ def _linear(a: BoxF, b: BoxF, duration: float) -> Callable[[float], BoxF]:
     return path
 
 
+def moving_box(width: int, height: int, duration: float, cx0, by0, w0, cx1, by1, w1) -> Callable[[float], BoxF]:
+    """Vehicle box path: centre-x, bottom-y and width as fractions of the frame, from start to end."""
+    raw = _linear((cx0, by0, w0, 0.0), (cx1, by1, w1, 0.0), duration)
+
+    def path(t: float) -> BoxF:
+        cx, by, w, _ = raw(t)
+        pw, ph = w * width, 0.85 * w * width
+        return (cx * width - pw / 2, by * height - ph, cx * width + pw / 2, by * height)
+    return path
+
+
 def _drawn_vehicles(width: int, height: int, duration: float, t_on: float, t_off: float,
                     hz: float, blue_only: bool) -> List[Vehicle]:
     def box_path(cx0, by0, w0, cx1, by1, w1):
-        raw = _linear((cx0, by0, w0, 0.0), (cx1, by1, w1, 0.0), duration)
-
-        def path(t: float) -> BoxF:
-            cx, by, w, _ = raw(t)
-            pw, ph = w * width, 0.85 * w * width
-            return (cx * width - pw / 2, by * height - ph, cx * width + pw / 2, by * height)
-        return path
+        return moving_box(width, height, duration, cx0, by0, w0, cx1, by1, w1)
 
     right = BLUE if blue_only else RED
     bar = [Lamp((0.12, -0.09, 0.32, 0.09), BLUE, hz, 0.0, 0.5, t_on, t_off),
@@ -174,8 +179,12 @@ def _drawn_vehicles(width: int, height: int, duration: float, t_on: float, t_off
 def render(scene: str = "day", fps: float = 30.0, duration: float = 12.0, size: Tuple[int, int] = (1280, 720),
            t_on: float = 3.0, t_off: float = 9.0, hz: float = 4.0, blue_only: bool = False,
            image: Optional[np.ndarray] = None, image_box: Optional[BoxF] = None,
-           jitter: float = 0.01, seed: int = 0) -> Iterator[Tuple[float, np.ndarray, List[dict]]]:
+           jitter: float = 0.01, seed: int = 0,
+           vehicles: Optional[Callable[..., List[Vehicle]]] = None) -> Iterator[Tuple[float, np.ndarray, List[dict]]]:
     """Yields (timestamp, BGR frame, ground truth) for every frame.
+
+    `vehicles` (optional) builds a custom drawn scene instead of the standard one; it is called like
+    _drawn_vehicles(width, height, duration, t_on, t_off, hz, blue_only).
 
     Ground truth per vehicle: id, kind, box (exact), det_box (box with detector-like jitter),
     active (lights flashing right now), lightbar_box.
@@ -188,9 +197,9 @@ def render(scene: str = "day", fps: float = 30.0, duration: float = 12.0, size: 
     if scene == "photo":
         if image is None or image_box is None:
             raise ValueError("scene 'photo' needs an image and the vehicle box in it")
-        vehicles: List[Vehicle] = []
+        scene_vehicles: List[Vehicle] = []
     else:
-        vehicles = _drawn_vehicles(width, height, duration, t_on, t_off, hz, blue_only)
+        scene_vehicles = (vehicles or _drawn_vehicles)(width, height, duration, t_on, t_off, hz, blue_only)
 
     for index in range(int(round(duration * fps))):
         t = index / fps
@@ -215,7 +224,7 @@ def render(scene: str = "day", fps: float = 30.0, duration: float = 12.0, size: 
                           "lightbar_box": _union([p[0] for p in placed])})
         else:
             frame = _background(width, height, t, night)
-            order = sorted(vehicles, key=lambda v: v.path(t)[3])  # far vehicles first
+            order = sorted(scene_vehicles, key=lambda v: v.path(t)[3])  # far vehicles first
             for v in order:
                 box = v.path(t)
                 _draw_vehicle(frame, v, box, dim)

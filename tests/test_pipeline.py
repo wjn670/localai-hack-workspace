@@ -20,9 +20,10 @@ MAX_ALERT_DELAY_S = 0.6  # time from the first flash to emergency_active
 MAX_RELEASE_S = 1.5  # time from the last flash to emergency_active going false
 
 
-def run_scene(scene="day", fps=30.0, size=(640, 360), **kwargs):
-    """Runs the pipeline on a synthetic scene with the scene's own boxes as detections."""
-    pipeline = Pipeline(load_config(), detector=None)
+def run_scene(scene="day", fps=30.0, size=(640, 360), lock=False, **kwargs):
+    """Runs the pipeline on a synthetic scene with the scene's own boxes as detections.
+    `lock`: with the vehicle lock (ai/evd/lock.py) switched on; every behaviour test runs both ways."""
+    pipeline = Pipeline(load_config(overrides={"lock": {"enabled": lock}}), detector=None)
     rows = []
     for t, frame, truth in render(scene, fps, DURATION, size, T_ON, T_OFF, **kwargs):
         detections = [Detection(tuple(g["det_box"]), 0.9, 2, g["kind"]) for g in truth]
@@ -30,9 +31,9 @@ def run_scene(scene="day", fps=30.0, size=(640, 360), **kwargs):
     return rows
 
 
-@pytest.fixture(scope="module")
-def day():
-    return run_scene("day")
+@pytest.fixture(scope="module", params=[False, True], ids=["lock_off", "lock_on"])
+def day(request):
+    return run_scene("day", lock=request.param)
 
 
 def test_json_contract(day):
@@ -63,6 +64,7 @@ def test_debug_json_matches_spec(day):
         assert len(debug["vehicles"]) == len(result.to_spec()["vehicles"])
 
 
+@pytest.mark.parametrize("lock", [False, True], ids=["lock_off", "lock_on"])
 @pytest.mark.parametrize("scene,fps,blue_only,size", [
     ("day", 30.0, False, (640, 360)),
     ("day", 15.0, False, (640, 360)),
@@ -73,8 +75,8 @@ def test_debug_json_matches_spec(day):
     ("night", 15.0, True, (640, 360)),
     ("night", 25.0, True, (1280, 720)),
 ])
-def test_alert_timing_and_traps(scene, fps, blue_only, size):
-    rows = run_scene(scene, fps, size, blue_only=blue_only)
+def test_alert_timing_and_traps(scene, fps, blue_only, size, lock):
+    rows = run_scene(scene, fps, size, lock=lock, blue_only=blue_only)
     active = [(t, result.emergency_active) for t, result, _ in rows]
 
     false_alarms = [t for t, on in active if on and t < T_ON]

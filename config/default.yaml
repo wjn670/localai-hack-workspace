@@ -56,6 +56,7 @@ flash:
   steady_radius: 2        # cells around a flashing cell that must not hold steady light of that colour
   steady_percentile: 30   # light level reached in 70% of the window counts as steady
   recent_steady_s: 0.35   # lit without a break for this long = steady too (brake light just switched on)
+  lit_recent_s: 0.3       # a flashing lamp was on within this long = its lights are still on (vehicle lock)
   steady_max_rel: 0.5     # ...steady light up to this share of the flash peak is allowed (glow, reflections)
   min_state_s: 0.05       # an on or off phase must last this long (kills 1-frame glitches at 30 fps)
   on_level: 0.65          # above trough + this share of the swing = on
@@ -76,6 +77,16 @@ flash:
   stabilize_decay: 0.0     # the summed shift fades by this per frame, so matching errors don't pile up
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
+  # Lightbar box: "cells" = outline of the flashing grid cells (also takes in the beacon's glow and its
+  # reflections on glass: ~0.35 of the vehicle tall); "cores" = the lamps themselves (flash._lamp_cores)
+  lightbar_mode: cores   # real clips: height 0.26 -> 0.09 of the vehicle (bar is 0.05-0.10), alerts identical
+  lightbar_map: [96, 48]  # finer map for "cores" (width, height over the region), max-pooled, not widened
+  lightbar_core_rel: 0.7  # a lamp core swings at least this share of the strongest swing
+  lightbar_min_spot: 0.15 # spots weaker than this share of the strongest are left out
+  lightbar_band: 0.12     # spots whose centre is this close in height (share of the vehicle) form one bar
+  lightbar_side_rel: 0.3  # in the bar's rows, lamps swinging this share of the strongest extend it sideways
+  lightbar_search: vehicle # "cores" look for lamps over the whole vehicle ("group": only the flashing cells)
+  lightbar_above_roof: 0.12 # ...from this share of the vehicle height above its box (the bar on the roof)
 
 fusion:
   min_report_certainty: 0.5 # alert (JSON + screen) from this certainty up, for a recognised emergency vehicle
@@ -133,3 +144,26 @@ overlay:
 
 runtime:
   fallback_fps: 30.0      # only used when the video has no usable timestamps
+
+# Vehicle lock (ai/evd/lock.py, contract team/LOCK_PLAN.md): a vehicle that flashed like a beacon long
+# enough stays alerted through short gaps; vehicles lit up by it need more evidence.
+lock:
+  enabled: false
+  on_s: 1.5               # seconds of weighted flash evidence to lock (real beacons: 4.4 s on average, false 1.1 s)
+  hold_s: 3.0             # a visible locked vehicle stays reported this long after its last evidence
+  dark_s: 1.0             # visible with no lit flashing lamp this long (flash.lit_recent_s): lights off, unlock
+  unseen_s: 0.3           # not detected for this long = not visible: not reported (detector runs every 2nd frame idle)
+  certainty_down: 0.05    # shown certainty falls by this per second while locked without fresh evidence
+  ghost_s: 3.0            # a dropped locked track waits this long as a ghost (last box) for a new track
+  ghost_iou: 0.3          # a new track takes over the ghost from this overlap...
+  ghost_center: 0.6       # ...or with its centre within this many ghost box widths
+  big_lamp_weight: 1.5    # evidence weight of a big lamp group (fusion.evidence_big_lamp_area); boosts combine by max
+  alternating_weight: 1.5 # ...of lamps taking turns left/right
+  typed_weight: 1.5       # ...of a vehicle the emergency-vehicle model recognises (fusion.type_min_score)
+  sync_corr: 0.8          # lamp signals this correlated = flashing in the locked vehicle's rhythm
+  near_widths: 1.5        # "near" a locked vehicle: centre within this many of its box widths
+  near_synced_div: 3.0    # near and in its rhythm (lit up by its beacon): evidence this many times slower
+  near_div: 1.0           # near, own rhythm (a second ambulance in a convoy)
+  far_div: 1.0            # anywhere else
+  mute_synced: true       # near, in its rhythm and dimmer: not reported at all while the lock lasts
+

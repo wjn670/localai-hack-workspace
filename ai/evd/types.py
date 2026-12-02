@@ -46,6 +46,7 @@ class VehicleResult:
     confidence: float  # fused certainty, 0-1
     state: str
     lightbar_box: Optional[Box] = None
+    lamp_box: Optional[Box] = None  # internal (not in JSON): flashing-cell outline, decides shared lamps
     flash_hz: float = 0.0
     colors: List[str] = field(default_factory=list)
     motion: str = "unknown"
@@ -58,6 +59,8 @@ class VehicleResult:
     type_score: float = 0.0  # its confidence over the last moment, 0-1
     lights_on_score: float = 0.0  # its single-frame opinion that the beacons are lit, 0-1
     lf: Dict[str, object] = field(default_factory=dict)  # light features (debug JSON, rules)
+    locked: bool = False      # this vehicle holds a lock (alerted even without fresh evidence)
+    lock_left_s: float = 0.0  # seconds until the lock expires without new evidence (0 when not locked)
 
 
 def _int_box(box: Box, width: int, height: int) -> List[int]:
@@ -114,6 +117,8 @@ class FrameResult:
             "type_score": round(float(v.type_score), 3),
             "lights_on_score": round(float(v.lights_on_score), 3),
             "lf": v.lf,
+            "locked": bool(v.locked),
+            "lock_left_s": round(float(v.lock_left_s), 2),
         }
         if v.lightbar_box is not None:
             item["lightbar_box_2d"] = _int_box(v.lightbar_box, self.width, self.height)

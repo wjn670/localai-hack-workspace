@@ -104,6 +104,7 @@ def main() -> int:
     ap.add_argument("--variant", action="append", default=[], help="name[:section.key=value,...] (repeatable)")
     ap.add_argument("--out", default=str(ROOT / "outputs" / "replay"))
     ap.add_argument("--only", default=None, help="only clips whose name contains this text")
+    ap.add_argument("--list", default=None, help="file with clip names to replay (instead of the labelled tune clips)")
     ap.add_argument("--jobs", type=int, default=3, help="clips processed at the same time")
     ap.add_argument("--score-only", action="store_true", help="do not run, just score existing outputs")
     args = ap.parse_args()
@@ -111,9 +112,16 @@ def main() -> int:
 
     labels = read_label_files(ROOT / "data" / "labels")
     excluded = read_excluded(ROOT / "data" / "excluded_clips.txt")
-    clips = [n for n, lab in sorted(labels.items())
-             if lab["split"] == "tune" and n not in excluded and (not args.only or args.only in n)
-             and (Path(args.clips) / (n + ".mp4")).is_file()]
+    if args.list:
+        # Clips named in a file (also ones without labels, e.g. new clips that only have review
+        # marks); locked test clips and excluded clips are still skipped.
+        names = Path(args.list).read_text().split()
+        clips = [n for n in names if labels.get(n, {}).get("split", "tune") != "test" and n not in excluded
+                 and (Path(args.clips) / (n + ".mp4")).is_file()]
+    else:
+        clips = [n for n, lab in sorted(labels.items())
+                 if lab["split"] == "tune" and n not in excluded and (not args.only or args.only in n)
+                 and (Path(args.clips) / (n + ".mp4")).is_file()]
     if not args.score_only:
         if not clips:
             print("No tune clips with a video in %s" % args.clips)

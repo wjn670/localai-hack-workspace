@@ -1,0 +1,9 @@
+# Candidate settings on top of config/default.yaml (measured on the Mac, to confirm on the Intel laptop):
+# the CLIP fast lane. A vehicle flashing right now that CLIP is at least 70% sure is an emergency vehicle
+# is reported from a lower certainty, and its evidence counter fills faster.
+# Mac replay, 61 day clips: lost real vehicles 24 -> 16, caught 55 -> 61%, F1 0.551 -> 0.582,
+# false alarm 250 -> 283 s/h (most of the extra on emergency vehicles marked false).
+#   EVD_CONFIG=config/fast_lane.yaml ./run.sh video.mp4
+#   bash backend/dlstreamer/check.sh config/fast_lane.yaml
+looks:
+  fast_score: 0.7

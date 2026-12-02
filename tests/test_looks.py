@@ -72,3 +72,16 @@ def test_real_model_scores_every_vehicle():
     frame, truth = next((f, g) for t, f, g in render("day", 30.0, 3.0, (1280, 720), 0.5, 2.5) if t >= 1.0)
     scores = looks.score(frame, [tuple(g["box"]) for g in truth] + [(5000, 5000, 5100, 5100)])
     assert all(0.0 <= s <= 1.0 for s in scores[:-1]) and scores[-1] is None  # outside the frame: no answer
+
+
+def test_fast_lane_alerts_sooner_and_still_releases_in_time(monkeypatch):
+    fake = FakeLooks(0.9)
+    monkeypatch.setattr(pipeline_module.LooksModel, "load", classmethod(lambda cls, cfg: fake))
+    p = Pipeline(load_config(overrides={"looks": {"enabled": True, "block_ordinary": True, "fast_score": 0.5}}))
+    on = []
+    for t, frame, truth in render("day", 30.0, 8.0, (640, 360), T_ON, T_OFF):
+        dets = [Detection(tuple(g["det_box"]), 0.9, 2, g["kind"]) for g in truth]
+        if p.process_frame(frame, t, dets).emergency_active:
+            on.append(t)
+    assert on and min(on) >= T_ON and min(on) - T_ON <= 0.45  # sooner than the 0.6 s limit
+    assert max(on) - T_OFF <= 1.5  # the fast lane only applies while the lamps flash

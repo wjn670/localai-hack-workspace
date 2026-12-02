@@ -25,7 +25,7 @@ from .lock import LockManager
 from .looks import LooksModel
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
-from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
+from .types import ACTIVE_STATES, CONFIRMED, SUSPECT, HOLD, NONE, Detection, FrameResult, VehicleResult
 from .windscreen import LampAnchor
 
 
@@ -330,7 +330,8 @@ class Pipeline:
             needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
             if self.looks is not None and cfg["looks"].get("fast_score", 0) > 0 and look is not None \
-                    and look >= cfg["looks"]["fast_score"] and vehicle.state != NONE:
+                    and look >= cfg["looks"]["fast_score"] \
+                    and vehicle.state in ((SUSPECT, CONFIRMED) if cfg["looks"].get("fast_suspect", True) else (CONFIRMED,)):
                 fast.add(tr.id)
                 if vehicle.confidence >= cfg["looks"]["fast_certainty"]:
                     reported = True

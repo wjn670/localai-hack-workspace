@@ -46,6 +46,7 @@ class VehicleResult:
     confidence: float  # fused certainty, 0-1
     state: str
     lightbar_box: Optional[Box] = None
+    lamp_box: Optional[Box] = None  # internal (not in JSON): flashing-cell outline, decides shared lamps
     flash_hz: float = 0.0
     colors: List[str] = field(default_factory=list)
     motion: str = "unknown"

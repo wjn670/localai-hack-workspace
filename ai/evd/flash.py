@@ -457,7 +457,7 @@ class FlashAnalyzer:
         # Turn signals, hazards, work beacons: amber lamps flashing, brighter than any red/blue lamp.
         amber_peak = float(np.where(amber_cells.flashing | amber_cells.started, amber_cells.peak, 0.0).max())
         colour_peak = float(np.where(candidates, cells.peak, 0.0).max())
-        if amber_peak > 0 and amber_peak >= c["amber_dominance"] * colour_peak:
+        if amber_peak > 0 and amber_peak >= c["amber_dominance"] * colour_peak and not getattr(self, "trust_amber", False):
             f.amber = True
             f.reason = "amber blinker (turn signal, hazard or work beacon)"
             return f

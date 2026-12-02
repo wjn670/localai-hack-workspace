@@ -40,6 +40,7 @@ class _TrackState:
         self.last = None  # last FlashFeatures, for inspection
         self.types: Deque[Tuple[float, str, float, float]] = deque()  # (t, family, score, lights_on)
         self.look: Optional[float] = None  # does it look like an emergency vehicle (looks.py), smoothed
+        self.look_sure = False  # CLIP was once sure: stays an emergency vehicle
         self.look_t = -1e9
 
 
@@ -187,6 +188,10 @@ class Pipeline:
                 continue
             st = self._states[tr.id]
             st.look = s if st.look is None else lc["memory"] * st.look + (1 - lc["memory"]) * s
+            # Once CLIP is sure (an ambulance seen up close), it stays one when it looks smaller again.
+            st.look_sure = st.look_sure or st.look >= lc.get("sure_score", 0.8)
+            if st.look_sure:
+                st.look = max(st.look, lc.get("sure_score", 0.8))
             st.look_t = t
 
     def flash_details(self) -> Dict[int, object]:
@@ -252,6 +257,10 @@ class Pipeline:
             follow = None
             if rank < cfg["fusion"]["max_tracks"]:
                 st = self._states.setdefault(tr.id, _TrackState(cfg))
+                # CLIP is sure it is an ambulance / fire truck / police car: its amber lamps are part of
+                # the beacon, not a turn signal (ambulances flash red + amber).
+                st.flash.trust_amber = self.looks is not None and st.look is not None \
+                    and st.look >= cfg["looks"].get("amber_ok_score", 0.6)
                 flash = st.flash.update(frame_bgr, tr.box, t, brightness)
                 st.last = flash
                 if type_dets is not None:

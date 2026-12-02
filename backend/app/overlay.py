@@ -94,7 +94,8 @@ class Overlay:
         # counts as a suspect too. EVD_OVERLAY's suspect_min overrides the config value.
         if self.cfg.get("draw_suspect", False):
             floor = self.cfg.get("suspect_min", self.cfg.get("suspect_min_certainty", 0.3))
-            suspects = sorted((v for v in res.candidates if v.state != NONE and v.confidence >= floor),
+            suspects = sorted((v for v in res.candidates if v.state != NONE and v.confidence >= floor
+                               and getattr(v, "vehicle_type", "") != "ordinary"),
                               key=lambda v: -v.confidence)[:int(self.cfg.get("max_suspects", 1))]
             for v in suspects:
                 self._vehicle(frame, v, AMBER, "SUSPECT %d%%" % round(v.confidence * 100), k, thick)

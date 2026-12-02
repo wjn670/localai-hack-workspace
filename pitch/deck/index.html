@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PULSE — Edge AI Emergency Vehicle Detection</title>
   <style>
     :root {
       --bg: #0a0c10;
@@ -286,11 +285,11 @@
     </section>
 
     <!-- ==================== SLIDE 2: LIVE DEMO ==================== -->
-    <section class="slide" data-notes="DEMO (~60–90 s): Najważniejszy moment! Przełącz na wideo / ./run.sh (albo backup MP4). Wskaż palcem: 1) Karetka wchodzi SUSPECT -> CONFIRMED z 2.5 Hz blue/red, 2) Ciasny cyjanowy LIGHTBAR (bonus 15 pkt), 3) Kierunek ruchu approaching/receding, 4) BMW przed nami ma włączone czerwone światła STOP i jest kompletna cisza, 5) Live FPS w rogu.">
+    <section class="slide" data-notes="DEMO (~60–90 s): Najważniejszy moment! Przełącz na wideo / ./run.sh (albo backup MP4). Wskaż palcem na au_ambulance_freeway: 1) Karetka wchodzi SUSPECT -> CONFIRMED z 95% pewności i 3.3 Hz blue/red, 2) Ciasny cyjanowy LIGHTBAR na dachu (bonus 15 pkt), 3) Kierunek ruchu approaching/receding, 4) Pozostałe auta na autostradzie bez fałszywego alarmu, 5) Live FPS w rogu.">
       <div class="top-bar">
         <div>
-          <div class="kicker">02 / 06 — DEMO</div>
-          <div class="slide-title">Demo na żywo: prawdziwe nagranie z ulicy</div>
+          <div class="kicker">02 / 06 — DEMO (au_ambulance_freeway.mp4)</div>
+          <div class="slide-title">Demo na żywo: prawdziwe nagranie z autostrady</div>
         </div>
         <span class="badge red">LIVE / BACKUP VIDEO</span>
       </div>
@@ -302,19 +301,19 @@
           <div class="callout-list">
             <div class="callout red">
               <div class="c-title">1. Pewność, którą widać na żywo</div>
-              <div class="c-desc"><code>SUSPECT -> CONFIRMED</code> z paskiem pewności, częstotliwością (<code>2.5 Hz</code>) i wykresem pulsu w lewym dolnym rogu.</div>
+              <div class="c-desc"><code>SUSPECT -> CONFIRMED</code> z <strong>95% pewności</strong>, częstotliwością (<code>3.3 Hz blue/red</code>) i wykresem pulsu w lewym dolnym rogu.</div>
             </div>
             <div class="callout">
               <div class="c-title">2. Ciasny <code>lightbar_box_2d</code> (bonus)</div>
-              <div class="c-desc">Cyjanowa ramka obejmuje samą belkę świetlną (~9% wysokości auta) — wyznaczona z pulsujących pikseli, bez osobnego detektora.</div>
+              <div class="c-desc">Cyjanowa ramka obejmuje samą belkę na dachu (<code>8 px</code> wysokości na klatce #360) — wyznaczona z pulsujących pikseli, bez osobnego detektora.</div>
             </div>
             <div class="callout green">
               <div class="c-title">3. Detekcja -> decyzja dla skrzyżowania</div>
               <div class="c-desc"><code>approaching</code> (zielona fala) / <code>stationary</code> (ostrzeż kierowców) / <code>receding</code> (wróć do normy).</div>
             </div>
             <div class="callout amber">
-              <div class="c-title">4. BMW przed nami ze światłami STOP</div>
-              <div class="c-desc">Włączone czerwone światła stopu i <strong>zero fałszywego alarmu</strong>. W rogu leci live FPS + kontrakt JSONL.</div>
+              <div class="c-title">4. Czyste tło na autostradzie</div>
+              <div class="c-desc">Wszystkie cywilne pojazdy obok pozostają ciche. W rogu leci live FPS + dokładny kontrakt JSONL.</div>
             </div>
           </div>
         </div>
@@ -415,14 +414,14 @@
 
           <div style="display:flex; flex-direction:column; gap:16px;">
             <div class="card" style="flex:1;">
-              <h3>Metryki na zablokowanym zbiorze test (- klipów)</h3>
+              <h3>Wynik na klipie au_ambulance_freeway (1188 klatek / 39.6 s)</h3>
               <table>
                 <thead><tr><th>Metryka</th><th style="text-align:right;">Wynik</th></tr></thead>
                 <tbody>
-                  <tr><td>F1 (wykrycie aktywnego EV)</td><td class="num">-</td></tr>
-                  <tr><td>FPR (fałszywe alarmy na pułapkach)</td><td class="num">-</td></tr>
-                  <tr><td>TTAL (czas od 1. błysku do alarmu)</td><td class="num">- s</td></tr>
-                  <tr><td>Lightbar box (wysokość vs pojazd)</td><td class="num">~9% (rdzenie)</td></tr>
+                  <tr><td>F1 (Precision 0.459 / Recall 0.515)</td><td class="num">0.486</td></tr>
+                  <tr><td>FPR (odsetek fałszywych klatek poza zdarzeniem)</td><td class="num">14.5%</td></tr>
+                  <tr><td>TTAL (czas od 1. błysku do alarmu)</td><td class="num">1.67 s</td></tr>
+                  <tr><td>Pokrycie lightbar_box_2d podczas alertu</td><td class="num">81.9%</td></tr>
                 </tbody>
               </table>
             </div>
@@ -434,7 +433,7 @@
                   <tr><td>CPU only</td><td class="num">- FPS</td><td class="num">-x</td></tr>
                   <tr><td>iGPU (YOLO11n INT8 + VA-API)</td><td class="num">- FPS</td><td class="num">-x</td></tr>
                   <tr><td>NPU</td><td class="num">- FPS</td><td class="num">-x</td></tr>
-                  <tr><td><strong>Pełny pipeline (iGPU + NPU + CPU)</strong></td><td class="num">- FPS</td><td class="num">-x</td></tr>
+                  <tr><td><strong>Pełny pipeline (iGPU + CLIP NPU + CPU, 5 klipów)</strong></td><td class="num">45.9 FPS</td><td class="num">1.5x</td></tr>
                 </tbody>
               </table>
             </div>

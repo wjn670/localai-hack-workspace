@@ -227,6 +227,37 @@
       animation: spin 0.8s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .ai-progress-wrap {
+      width: min(360px, 84%);
+      height: 8px;
+      background: #141923;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+      display: none;
+      margin-top: 4px;
+    }
+    .ai-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #b83217 0%, var(--accent) 100%);
+      box-shadow: 0 0 12px rgba(240, 72, 38, 0.55);
+      transition: width 0.2s ease;
+    }
+    .status-actions {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .stage-status code {
+      background: #161b26;
+      border: 1px solid var(--line);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--tx);
+      font-size: 12.5px;
+    }
 
     /* Transport + Alert Timeline Bar */
     .transport {
@@ -701,7 +732,14 @@
         <div class="stage-status" id="stageStatus">
           <div class="spinner" id="statusSpinner"></div>
           <div id="statusText" style="font-size:16px;font-weight:600">Processing video with Local AI…</div>
-          <div id="statusSub" style="font-size:13.5px;color:var(--mut)">OpenVINO · DL Streamer</div>
+          <div id="statusSub" style="font-size:13.5px;color:var(--mut);max-width:480px;line-height:1.45">OpenVINO · DL Streamer</div>
+          <div class="ai-progress-wrap" id="aiProgressWrap">
+            <div class="ai-progress-fill" id="aiProgressFill"></div>
+          </div>
+          <div class="status-actions" id="statusActions">
+            <button class="primary" id="btnRetryAi">↻ Retry Local AI</button>
+            <button id="btnPlayRaw">Play Raw Video</button>
+          </div>
         </div>
       </div>
 
@@ -862,6 +900,9 @@
     frameW: 1280,
     frameH: 720,
     rawVideoFile: null,
+    apiBase: null,        // '' when served by serve.py, or 'http://127.0.0.1:8780' fallback for file://
+    canRunAi: false,
+    activeJobPoll: 0,
     simPlaying: false,
     simT: 0,
     simLastTs: 0,
@@ -1189,6 +1230,7 @@
       simCanvas.style.display = 'none';
       vid.style.display = 'block';
       boxOverlay.style.display = 'block';
+      $('btnRunBackend').style.display = 'inline-flex';
 
       vid.src = URL.createObjectURL(vidFile);
       $('sourceName').textContent = vidFile.name;
@@ -1211,6 +1253,7 @@
     }
 
     if (dbgFile) {
+      $('chkDrawBoxes').checked = true;
       const txt = await dbgFile.text();
       state.frames = parseJsonl(txt);
       if (state.frames.length > 1) {
@@ -1220,31 +1263,19 @@
       }
       $('jsonlBadge').textContent = `${state.frames.length} frames`;
       $('jsonlBadge').style.color = 'var(--ok)';
-    } else if (vidFile) {
-      // Check if server has matching outputs/<stem>.debug.jsonl
-      const stem = vidFile.name.replace(/\.[^.]+$/, '');
-      const loaded = await tryLoadServerJsonl(stem);
-      if (!loaded) {
-        state.frames = [];
-        $('jsonlBadge').textContent = 'no JSONL';
-        $('jsonlBadge').style.color = 'var(--mut)';
-      }
+      drawTimeline();
+      renderFrameTelemetry(vid.currentTime || 0);
+      return;
     }
 
-    drawTimeline();
-    renderFrameTelemetry(vid.currentTime || 0);
-  }
-
-  async function tryLoadServerJsonl(stem) {
-    if (location.protocol === 'file:') return false;
-    try {
-      const r = await fetch(`/api/clip/${encodeURIComponent(stem)}.debug.jsonl`);
-      if (!r.ok) return false;
-      state.frames = parseJsonl(await r.text());
-      $('jsonlBadge').textContent = `${state.frames.length} frames (auto)`;
-      $('jsonlBadge').style.color = 'var(--ok)';
-      return true;
-    } catch { return false; }
+    if (vidFile) {
+      state.frames = [];
+      $('jsonlBadge').textContent = 'AI queued…';
+      $('jsonlBadge').style.color = 'var(--accent)';
+      drawTimeline();
+      renderFrameTelemetry(0);
+      await runLocalAiOnFile(vidFile);
+    }
   }
 
   // ---------- Built-in Interactive 2-Vehicle Demo Simulation ----------
@@ -1413,33 +1444,59 @@
     requestAnimationFrame(simLoop);
   }
 
-  // ---------- Server Clip Loader & Local AI Runner (when served via serve.py) ----------
-  async function initServerCapabilities() {
-    if (location.protocol === 'file:') return;
-    try {
-      const r = await fetch('/api/clips');
-      if (!r.ok) return;
-      const data = await r.json();
-      const sel = $('presetSelect');
-      (data.clips || []).forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = `srv:${c.id}`;
-        opt.textContent = `${c.group}: ${c.name}`;
-        sel.appendChild(opt);
-      });
-      if (data.can_run_ai) {
-        $('btnRunBackend').style.display = 'inline-flex';
-      }
-    } catch {}
+  // ---------- Server Clip Loader & Local AI Runner (works via HTTP or file:// -> 127.0.0.1:8780) ----------
+  async function probeApiBase() {
+    const candidates = location.protocol === 'file:'
+      ? ['http://127.0.0.1:8780', 'http://localhost:8780']
+      : ['', 'http://127.0.0.1:8780', 'http://localhost:8780'];
+
+    for (const base of candidates) {
+      try {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 1400);
+        const r = await fetch(`${base}/api/clips`, { signal: ctrl.signal });
+        clearTimeout(tid);
+        if (!r.ok) continue;
+        const data = await r.json();
+        state.apiBase = base;
+        state.canRunAi = !!data.can_run_ai;
+        syncPresetOptions(data.clips || []);
+        if (state.canRunAi) {
+          $('btnRunBackend').style.display = 'inline-flex';
+        }
+        return true;
+      } catch {}
+    }
+    state.apiBase = null;
+    state.canRunAi = false;
+    return false;
+  }
+
+  function syncPresetOptions(clips) {
+    const sel = $('presetSelect');
+    Array.from(sel.querySelectorAll('option[data-srv="1"]')).forEach(o => o.remove());
+    clips.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = `srv:${c.id}`;
+      opt.dataset.srv = '1';
+      opt.textContent = `${c.group}: ${c.name}`;
+      sel.appendChild(opt);
+    });
   }
 
   async function loadServerClip(id) {
     stopSim();
+    if (state.apiBase === null) await probeApiBase();
+    const base = state.apiBase ?? '';
+    const bust = Date.now();
     $('stageStatus').style.display = 'flex';
     $('statusSpinner').style.display = 'block';
+    $('aiProgressWrap').style.display = 'none';
+    $('statusActions').style.display = 'none';
     $('statusText').textContent = `Loading ${id}…`;
+    $('statusSub').textContent = 'Syncing video + per-frame telemetry…';
     try {
-      const jr = await fetch(`/api/clip/${id}.debug.jsonl`);
+      const jr = await fetch(`${base}/api/clip/${id}.debug.jsonl?v=${bust}`);
       if (!jr.ok) throw new Error('Could not load debug JSONL');
       state.frames = parseJsonl(await jr.text());
       state.mode = 'video';
@@ -1447,7 +1504,7 @@
       simCanvas.style.display = 'none';
       vid.style.display = 'block';
       boxOverlay.style.display = 'block';
-      vid.src = `/api/clip/${id}.mp4`;
+      vid.src = `${base}/api/clip/${id}.mp4?v=${bust}`;
       await new Promise((res, rej) => {
         vid.onloadedmetadata = () => {
           state.duration = vid.duration || (state.frames.at(-1)?.t ?? 0);
@@ -1478,9 +1535,107 @@
     }
   }
 
+  async function runLocalAiOnFile(vidFile) {
+    if (!vidFile) return;
+    const token = ++state.activeJobPoll;
+    vid.pause();
+
+    $('stageStatus').style.display = 'flex';
+    $('statusSpinner').style.display = 'block';
+    $('aiProgressWrap').style.display = 'none';
+    $('aiProgressFill').style.width = '0%';
+    $('statusActions').style.display = 'none';
+    $('statusText').textContent = `Running Local AI on ${vidFile.name}…`;
+    $('statusSub').textContent = 'Connecting to local OpenVINO pipeline (0 bytes sent to cloud)…';
+
+    if (state.apiBase === null) {
+      await probeApiBase();
+    }
+    if (token !== state.activeJobPoll) return;
+
+    if (state.apiBase === null) {
+      $('statusSpinner').style.display = 'none';
+      $('jsonlBadge').textContent = 'bridge offline';
+      $('jsonlBadge').style.color = 'var(--warn)';
+      $('statusText').textContent = 'Local AI server is not running';
+      $('statusSub').innerHTML =
+        'Start the local bridge by double-clicking <code>frontend/viewer/start-viewer.command</code> ' +
+        'or running <code>python3 frontend/viewer/serve.py</code>, then click <b>Retry Local AI</b>.';
+      $('statusActions').style.display = 'inline-flex';
+      return;
+    }
+
+    try {
+      const res = await fetch(`${state.apiBase}/api/analyze`, {
+        method: 'POST',
+        headers: { 'X-Filename': encodeURIComponent(vidFile.name) },
+        body: vidFile,
+      });
+      const startInfo = await res.json();
+      if (!res.ok) throw new Error(startInfo.error || 'Failed to start Local AI job');
+
+      const jobId = startInfo.job_id;
+      const totalFrames = Number(startInfo.total_frames || 0);
+      $('aiProgressWrap').style.display = 'block';
+      $('aiProgressFill').style.width = '3%';
+
+      while (token === state.activeJobPoll) {
+        await new Promise(r => setTimeout(r, 350));
+        if (token !== state.activeJobPoll) return;
+
+        const jr = await fetch(`${state.apiBase}/api/job/${encodeURIComponent(jobId)}`);
+        const job = await jr.json();
+        if (!jr.ok) throw new Error(job.error || 'Lost connection to Local AI job');
+
+        const done = Number(job.done_frames || 0);
+        const tot = Number(job.total_frames || totalFrames || 0);
+        const elapsed = job.elapsed_s != null ? `${job.elapsed_s}s` : '';
+
+        if (job.status === 'running') {
+          const pct = tot > 0 ? Math.min(99, Math.round((done / tot) * 100)) : (done > 0 ? 50 : 6);
+          $('aiProgressFill').style.width = `${Math.max(4, pct)}%`;
+          $('jsonlBadge').textContent = done > 0 ? `AI ${done}/${tot || '?'}` : 'AI init…';
+          $('jsonlBadge').style.color = 'var(--accent)';
+          $('statusSub').textContent = done > 0
+            ? `Frame ${done} / ${tot || '?'} (${pct}%) · ${elapsed} · OpenVINO Local AI`
+            : `Initializing OpenVINO detector… ${elapsed}`;
+          continue;
+        }
+
+        if (job.status === 'done') {
+          $('aiProgressFill').style.width = '100%';
+          await probeApiBase();
+          await loadServerClip(job.clip_id);
+          // Backend H.264 output already renders boxes/HUD; keep canvas overlay optional to avoid double boxes
+          $('chkDrawBoxes').checked = false;
+          renderFrameTelemetry(0);
+          vid.play().catch(() => {});
+          return;
+        }
+
+        if (job.status === 'error') {
+          throw new Error(job.error || 'backend/run_dev.py exited with an error');
+        }
+      }
+    } catch (err) {
+      if (token !== state.activeJobPoll) return;
+      $('statusSpinner').style.display = 'none';
+      $('aiProgressWrap').style.display = 'none';
+      $('jsonlBadge').textContent = 'AI error';
+      $('jsonlBadge').style.color = 'var(--accent)';
+      $('statusText').textContent = 'Local AI run failed';
+      $('statusSub').textContent = err.message;
+      $('statusActions').style.display = 'inline-flex';
+    }
+  }
+
   // ---------- Wire Events ----------
   $('btnStartSim').onclick = startSim;
-  $('fileInput').onchange = e => handleFiles(e.target.files);
+  $('fileInput').onchange = e => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    handleFiles(files);
+  };
 
   const shell = $('videoShell');
   shell.addEventListener('dragover', e => { e.preventDefault(); shell.classList.add('dragover'); });
@@ -1556,39 +1711,29 @@
     const v = e.target.value;
     if (!v) return;
     if (v === 'sim_multi') startSim();
-    else if (v.startsWith('srv:')) loadServerClip(v.slice(4));
+    else if (v.startsWith('srv:')) {
+      $('chkDrawBoxes').checked = !v.startsWith('srv:outputs/');
+      loadServerClip(v.slice(4));
+    }
   };
 
-  $('btnRunBackend').onclick = async () => {
+  $('btnRunBackend').onclick = () => {
     if (!state.rawVideoFile) {
       alert('Pick or drop an .mp4 file first.');
       return;
     }
-    $('stageStatus').style.display = 'flex';
-    $('statusSpinner').style.display = 'block';
-    $('statusText').textContent = `Running Local AI on ${state.rawVideoFile.name}…`;
-    $('statusSub').textContent = 'Executing backend/run_dev.py locally (0 bytes sent to cloud)';
-    try {
-      const res = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'X-Filename': encodeURIComponent(state.rawVideoFile.name) },
-        body: state.rawVideoFile,
-      });
-      const out = await res.json();
-      if (!res.ok) throw new Error(out.error || 'Analysis failed');
-      await loadServerClip(out.clip_id);
-      // Pre-annotated video already has overlay drawn by backend, turn off double boxes by default
-      $('chkDrawBoxes').checked = false;
-      renderFrameTelemetry(vid.currentTime || 0);
-    } catch (err) {
-      $('statusSpinner').style.display = 'none';
-      $('statusText').textContent = 'Local AI run failed';
-      $('statusSub').textContent = err.message;
-      setTimeout(() => { $('stageStatus').style.display = 'none'; }, 3500);
-    }
+    runLocalAiOnFile(state.rawVideoFile);
   };
 
-  initServerCapabilities();
+  $('btnRetryAi').onclick = () => {
+    if (state.rawVideoFile) runLocalAiOnFile(state.rawVideoFile);
+  };
+  $('btnPlayRaw').onclick = () => {
+    state.activeJobPoll++;
+    $('stageStatus').style.display = 'none';
+  };
+
+  probeApiBase();
 })();
 </script>
 </body>

@@ -93,4 +93,6 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=8765)
     port = ap.parse_args().port
     print(f"Scorer: http://localhost:{port}  (Ctrl+C to stop)")
-    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    server = ThreadingHTTPServer(("127.0.0.1", port), H)
+    __import__("webbrowser").open(f"http://localhost:{port}")
+    server.serve_forever()

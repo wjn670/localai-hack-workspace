@@ -44,13 +44,14 @@ Story and psychology for everyone: `team/STORY.md`.
 ## Gate 2: quality + innovation (H8-H16)
 | # | Task | Who | Status | Done when |
 |---|---|---|---|---|
-| 2.1 | Fine-tuned detector (emergency vehicle + lightbar), INT8, augmentation | A | todo | better recall on far/night clips in eval |
+| 2.1 | Fine-tuned detector / B2 crop+lamp classifier (`ev_dashcam_v1`), INT8 | A (+ C data) | doing — **C's B2 dataset ready for A:** Nextcloud `/datasets/ev_dashcam_v1_crops.tar.gz` + `ev_dashcam_v1_lamps.tar.gz` + `eval/ev_dashcam_v1_manifest.jsonl` (8,095 crops + 7,045 lamp stacks, 46 clips: 36 train / 10 val, 0 test; C spot-checking >=10% teacher labels via `eval/spotcheck_v1.html`) | better precision/F1 in eval |
 | 2.2 | Flash-first path (pulse map) + fusion | A | todo | night clip alerts earlier than with path 1 only |
 | 2.3 | States SUSPECT/CONFIRMED/HOLD, certainty bar, motion approaching/stationary/receding | A | todo | visible in overlay and debug JSONL |
 | 2.4 | Tune thresholds on the tune split only | A + C | todo | before/after table in PITCH_NOTES |
 | 2.5 | Speed: VA-API decode, detect every N frames, async, NPU classifier | B | todo | FPS table CPU / iGPU / NPU |
 | 2.6 | Overlay v2: state labels, certainty bar, pulse sparkline, FPS + devices | B (C designs) | todo | D understands it without explanation |
 | 2.7 | Viewer v2: pulse chart per vehicle, trap gallery mode | C | todo | gallery shows ≥4 traps |
+| 2.9 | Vehicle lock, B side (team/LOCK_PLAN.md): "LOCKED" in the overlay, `check.sh <settings.yaml>` third run judged against today's after, merge `ai-lock` + `backend-lock` | B | doing (overlay + check.sh done on `backend-lock`; waiting for A's `ai-lock`) | Intel check with lock_on.yaml: BETTER, FPS -1 at most |
 | 2.8 | Jury-eye review after every sync | D | doing (reviewing Nextcloud `/outputs/`) | findings listed below |
 
 ## Gate 3: polish + extras (H16-H20), then feature freeze at H-4

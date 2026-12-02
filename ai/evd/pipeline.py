@@ -74,17 +74,17 @@ class Pipeline:
         """The same flashing lamps can fall inside two overlapping vehicles (an ambulance passing
         in front of a car). They belong to the vehicle where they sit at the top, like a lightbar;
         the other vehicle loses that evidence and goes back to NONE."""
-        lit = [v for v in result.vehicles + result.candidates if v.state != NONE and v.lightbar_box]
+        lit = [v for v in result.vehicles + result.candidates if v.state != NONE and v.lamp_box]
         if len(lit) < 2:
             return
         def fit(v: VehicleResult) -> float:
-            b, lb = v.box, v.lightbar_box
+            b, lb = v.box, v.lamp_box
             rel = ((lb[1] + lb[3]) / 2.0 - b[1]) / max(b[3] - b[1], 1.0)
             return abs(rel - self.cfg["fusion"]["lightbar_rel_y"])
         losers = set()
         for i, a in enumerate(lit):
             for b in lit[i + 1:]:
-                if overlap_of_smaller(a.lightbar_box, b.lightbar_box) < 0.5:
+                if overlap_of_smaller(a.lamp_box, b.lamp_box) < 0.5:
                     continue
                 losers.add(id(b) if fit(a) <= fit(b) else id(a))
         if not losers:
@@ -95,7 +95,7 @@ class Pipeline:
                 result.candidates.append(v)
         for v in result.candidates:
             if id(v) in losers:
-                v.state, v.confidence, v.lightbar_box = NONE, 0.0, None
+                v.state, v.confidence, v.lightbar_box, v.lamp_box = NONE, 0.0, None, None
                 v.reason = "flashing lamps belong to an overlapping vehicle"
                 self._states[v.track_id].fusion.reset()
 
@@ -226,7 +226,7 @@ class Pipeline:
                 vehicle.lf = dict(flash.lf)
                 signals[tr.id] = flash.lamp_signal
                 if state != NONE:
-                    vehicle.lightbar_box = flash.lightbar_box
+                    vehicle.lightbar_box, vehicle.lamp_box = flash.lightbar_box, flash.lamp_box
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
             # building up in the background, invisible, until it is strong enough.
             fc = cfg["fusion"]

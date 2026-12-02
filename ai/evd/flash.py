@@ -61,6 +61,7 @@ class FlashFeatures:
     amber: bool = False
     pulse: float = 0.0  # light of the best lamp group right now (the viewer plots this)
     lightbar_box: Optional[Box] = None
+    lamp_box: Optional[Box] = None  # outline of the flashing cells: which vehicle owns shared lamps
     reason: str = "no light activity"
     # For inspection (ai/tools/xray.py), not used by the decision:
     roi: Optional[Tuple[int, int, int, int]] = None  # analysed region in frame pixels
@@ -138,7 +139,8 @@ class FlashAnalyzer:
         # only kept while this vehicle has flashing cells (it costs time), with their timestamps
         self._pix: Deque[Tuple[float, np.ndarray]] = deque()
         self._pix_until = -1e9  # keep collecting until then (window_s after the last flashing cell)
-        self._bar: Optional[np.ndarray] = None  # smoothed lightbar, as fractions of the region
+        self._bar: Optional[np.ndarray] = None  # smoothed lightbar (shown), as fractions of the region
+        self._group_bar: Optional[np.ndarray] = None  # smoothed outline of the flashing cells (decisions)
         self._g: Deque[float] = deque()  # global frame brightness, same samples as _t
         # Stabilisation (only with `stabilize`): last raw region at matching size, summed wobble
         # (fractions of the region), last shift (frame pixels) and wobble per sample (grid cells).
@@ -344,7 +346,18 @@ class FlashAnalyzer:
         n = x.shape[0]
         x = np.partition(x, (1, n - 2), axis=0)  # only the 2nd smallest / 2nd largest are needed
         swing = x[n - 2] - x[1]  # one odd frame changes nothing
-        allowed = cv2.resize(group.astype(np.uint8), (pw, ph), interpolation=cv2.INTER_NEAREST).astype(bool)
+        if c.get("lightbar_search", "group") == "vehicle":
+            # The bar itself often fails the strict rhythm tests (washed out in daylight, sides taking
+            # turns) while a chevron edge or a tail lamp passes them: look over the whole vehicle,
+            # from just above its roof (the bar sits on it) down, not only in the flashing cells.
+            allowed = np.zeros((ph, pw), bool)
+            up, side = c["roi_expand_up"], c["roi_expand_side"]
+            roof = up / (up + c["roi_top_fraction"])  # the box's top edge, as a share of the region
+            y0 = max(int((roof - c["lightbar_above_roof"] / (up + c["roi_top_fraction"])) * ph), 0)
+            x0, x1 = int(side / (1 + 2 * side) * pw), int(np.ceil((1 + side) / (1 + 2 * side) * pw))
+            allowed[y0:, x0:x1] = True
+        else:
+            allowed = cv2.resize(group.astype(np.uint8), (pw, ph), interpolation=cv2.INTER_NEAREST).astype(bool)
         swing = np.where(allowed, swing, 0.0)
         top = float(swing.max())
         if top <= 1e-6:
@@ -565,24 +578,29 @@ class FlashAnalyzer:
             score *= 0.5
         f.score = float(min(max(score, 0.0), 1.0))
 
+        # Lamp group outline: tight box of the flashing cells. Cells were widened by one neighbour,
+        # so shrink the outline back by one cell on each side where the group is big enough.
+        gx1, gx2 = int(xs.min()), int(xs.max())
+        gy1, gy2 = int(ys.min()), int(ys.max())
+        if gx2 - gx1 >= 2:
+            gx1, gx2 = gx1 + 1, gx2 - 1
+        if gy2 - gy1 >= 2:
+            gy1, gy2 = gy1 + 1, gy2 - 1
+        cells_bar = np.array([gx1 / self.grid_w, gy1 / self.grid_h, (gx2 + 1) / self.grid_w, (gy2 + 1) / self.grid_h],
+                             dtype=np.float32)
+        a = c["lightbar_smooth"]
+        self._group_bar = cells_bar if self._group_bar is None else a * self._group_bar + (1 - a) * cells_bar
+        # Shown lightbar: the lamps themselves ("cores"), or the group outline ("cells").
         bar = self._lamp_cores(group) if c.get("lightbar_mode", "cells") == "cores" else None
         if bar is None:
-            # Lightbar box: tight outline of the lamp group. Cells were widened by one neighbour, so
-            # shrink the outline back by one cell on each side where the group is big enough.
-            gx1, gx2 = int(xs.min()), int(xs.max())
-            gy1, gy2 = int(ys.min()), int(ys.max())
-            if gx2 - gx1 >= 2:
-                gx1, gx2 = gx1 + 1, gx2 - 1
-            if gy2 - gy1 >= 2:
-                gy1, gy2 = gy1 + 1, gy2 - 1
-            bar = np.array([gx1 / self.grid_w, gy1 / self.grid_h, (gx2 + 1) / self.grid_w, (gy2 + 1) / self.grid_h],
-                           dtype=np.float32)
-        a = c["lightbar_smooth"]
-        self._bar = bar if self._bar is None else a * self._bar + (1 - a) * bar
+            self._bar = self._group_bar.copy()
+        else:
+            self._bar = bar if self._bar is None else a * self._bar + (1 - a) * bar
         rx1, ry1, rx2, ry2 = roi
-        b = self._bar
-        f.lightbar_box = (rx1 + b[0] * (rx2 - rx1), ry1 + b[1] * (ry2 - ry1),
-                          rx1 + b[2] * (rx2 - rx1), ry1 + b[3] * (ry2 - ry1))
+        to_frame = lambda b: (rx1 + b[0] * (rx2 - rx1), ry1 + b[1] * (ry2 - ry1),  # noqa: E731
+                              rx1 + b[2] * (rx2 - rx1), ry1 + b[3] * (ry2 - ry1))
+        f.lightbar_box = to_frame(self._bar)
+        f.lamp_box = to_frame(self._group_bar)
 
         f.lf = self._features(series, emergency, red_x, blue_x, group, roi, box)
         f.lf["alternating"] = f.alternating

@@ -85,6 +85,8 @@ flash:
   lightbar_min_spot: 0.15 # spots weaker than this share of the strongest are left out
   lightbar_band: 0.12     # spots whose centre is this close in height (share of the vehicle) form one bar
   lightbar_side_rel: 0.3  # in the bar's rows, lamps swinging this share of the strongest extend it sideways
+  lightbar_search: vehicle # "cores" look for lamps over the whole vehicle ("group": only the flashing cells)
+  lightbar_above_roof: 0.12 # ...from this share of the vehicle height above its box (the bar on the roof)
 
 fusion:
   min_report_certainty: 0.5 # alert (JSON + screen) from this certainty up, for a recognised emergency vehicle

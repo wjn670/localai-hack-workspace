@@ -29,3 +29,4 @@ Examples:
 15:10  B  [number]  Intel laptop, DL Streamer, YOLO11n detection only on a generated 720p test pattern (not real footage, not our full pipeline): CPU 52 FPS, GPU 166 FPS, NPU 104 FPS
 16:04  D  [number]  Frame-exact human ground truth complete for 38 clips (46 annotated rows: 26 tune, 12 strictly held-out test clips) ready for eval/score.py F1 / FPR / TTAL scoring
 17:02  D  [avoid]  Do NOT demo `day_uk_ambulance_overtake` until tree-shadow / car-paint false alarms (@ 0:03-0:15) are fixed and verified in Nextcloud `/outputs/`
+07:08  frontend  [wow]  GlowAI Demo Viewer (`frontend/viewer/index.html` + `python3 frontend/viewer/serve.py`): drag-and-drop video, synced `#F04826` alert timeline, live pulse sparkline, multi-vehicle + lightbar coordinates, processing vs video FPS, and `◌Emergency active` status bar

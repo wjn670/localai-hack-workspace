@@ -39,7 +39,7 @@ Story and psychology for everyone: `team/STORY.md`.
 | 1.4 | `./run.sh <mp4>` on the Intel laptop, never crashes on a bad frame | B | doing (run.sh = DL Streamer in our container, any video/output folder, falls back to OpenCV; to run on 3 clips) | runs on 3 different clips |
 | 1.5 | Labels for all clips, tune/test split | D | done (38 clips in `data/labels.csv` + `data/labels/<clip>.json`: 26 tune / 12 locked test) | `data/labels.csv` complete |
 | 1.6 | `eval/score.py`: F1, FPR, TTAL per clip and total, tune vs test | C | done | prints a table for 3 clips (CLI + static app eval/app/index.html) |
-| 1.7 | Demo viewer v1: video + JSON timeline + alert bar | C | todo | plays a mock and a real output |
+| 1.7 | Demo viewer v1: video + JSON timeline + alert bar | C | done (`frontend/viewer/index.html` + `serve.py`: GlowAI branding, `#F04826` accent, Turret Road telemetry, Neuton `◌Emergency active`, multi-box + pulse sparkline) | plays a mock and a real output |
 
 ## Gate 2: quality + innovation (H8-H16)
 | # | Task | Who | Status | Done when |

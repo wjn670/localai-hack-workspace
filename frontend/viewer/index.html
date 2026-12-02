@@ -1,0 +1,1595 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>GlowAI · Edge Emergency Vehicle Detection</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Neuton:wght@400;700;800&family=Turret+Road:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #12151d;
+      --panel-2: #171b25;
+      --line: #232938;
+      --line-soft: #1b202c;
+      --tx: #eef1f7;
+      --mut: #8b95a9;
+      --dim: #262b37;
+      --accent: #F04826;
+      --accent-soft: rgba(240, 72, 38, 0.14);
+      --accent-glow: rgba(240, 72, 38, 0.36);
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --ok: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--tx);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- Top Header ---------- */
+    header.topbar {
+      height: 74px;
+      padding: 0 26px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #121620 0%, #0d1017 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand img {
+      height: 50px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+    .brand-tag {
+      font-family: 'Turret Road', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--mut);
+      border-left: 1px solid var(--line);
+      padding-left: 14px;
+    }
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hw-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      font-family: 'Turret Road', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--tx);
+      letter-spacing: 0.04em;
+    }
+    .hw-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+    }
+
+    /* ---------- Main Split Layout ---------- */
+    main.workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 430px;
+      min-height: calc(100vh - 74px);
+    }
+    @media (max-width: 1100px) {
+      main.workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ---------- Left Video Stage ---------- */
+    section.stage-col {
+      padding: 22px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .video-shell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: calc(100vh - 210px);
+      background: #07090d;
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .video-shell.dragover {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft), inset 0 0 40px var(--accent-soft);
+    }
+    .video-shell.alert-border {
+      border-color: var(--accent);
+      box-shadow: 0 0 24px rgba(240, 72, 38, 0.22);
+    }
+
+    video#vid, canvas#simCanvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+      background: #05070a;
+    }
+    canvas#boxOverlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* Empty / Dropzone State */
+    .dropzone {
+      text-align: center;
+      max-width: 520px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .drop-icon {
+      width: 62px;
+      height: 62px;
+      border-radius: 16px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(240, 72, 38, 0.4);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dropzone h2 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .dropzone p {
+      margin: 0;
+      color: var(--mut);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .drop-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* Loading & Error Overlays */
+    .stage-status {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 13, 18, 0.88);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+      z-index: 6;
+    }
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid var(--line);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Transport + Alert Timeline Bar */
+    .transport {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .timeline-wrap {
+      position: relative;
+      height: 22px;
+      background: #0b0e14;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    canvas#timelineCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 6px #fff;
+      pointer-events: none;
+      left: 0%;
+    }
+    .transport-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .time-readout {
+      font-family: 'Turret Road', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--tx);
+      margin-left: 6px;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--mut);
+    }
+    .leg-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    /* ---------- Buttons & Inputs ---------- */
+    button, label.btn {
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+      color: var(--tx);
+      background: var(--panel-2);
+      border-color: var(--line);
+      user-select: none;
+    }
+    button:hover:not(:disabled), label.btn:hover {
+      border-color: #3a4358;
+      background: #1d2230;
+    }
+    button.primary, label.btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.primary:hover:not(:disabled), label.btn.primary:hover {
+      background: #ff5736;
+      border-color: #ff5736;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    input[type="file"] { display: none; }
+    select.preset-sel {
+      background: var(--panel-2);
+      color: var(--tx);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* ---------- Right Sidebar ---------- */
+    aside.sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: calc(100vh - 74px);
+    }
+
+    /* Top file-browser block in sidebar */
+    .sb-filebar {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sb-filebar-row {
+      display: flex;
+      gap: 8px;
+    }
+    .sb-filebar-row > * {
+      flex: 1;
+    }
+    .file-chip {
+      font-size: 12.5px;
+      color: var(--mut);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-chip b {
+      color: var(--tx);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Middle telemetry stack — STRICTLY Turret Road top-to-bottom */
+    .sb-telemetry {
+      flex: 1;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      font-family: 'Turret Road', monospace;
+    }
+    .sb-telemetry * {
+      font-family: 'Turret Road', monospace;
+    }
+
+    .t-block {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 12px 14px;
+    }
+    .t-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--mut);
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* 1. FPS Block */
+    .fps-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .fps-cell {
+      background: #10131b;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+    .fps-lbl {
+      font-size: 11.5px;
+      color: var(--mut);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .fps-val {
+      font-size: 25px;
+      font-weight: 800;
+      color: var(--tx);
+      margin-top: 3px;
+      line-height: 1.1;
+    }
+    .fps-val span {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* 2. Per-Frame Metadata Block */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px 12px;
+      font-size: 14px;
+    }
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 5px 8px;
+      background: #10131b;
+      border-radius: 6px;
+      border: 1px solid var(--line-soft);
+    }
+    .meta-item.wide {
+      grid-column: 1 / -1;
+    }
+    .meta-k {
+      font-size: 11px;
+      color: var(--mut);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .meta-v {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--tx);
+      word-break: break-word;
+    }
+    .state-tag {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 800;
+      background: #1e2433;
+      color: var(--mut);
+    }
+    .state-tag.CONFIRMED, .state-tag.HOLD {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(240, 72, 38, 0.45);
+    }
+    .state-tag.SUSPECT {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .pulse-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    canvas#pulseSpark {
+      width: 170px;
+      height: 28px;
+      display: block;
+    }
+
+    /* 3. Confidence Score Block */
+    .conf-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .conf-num {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--tx);
+    }
+    .conf-num.hot {
+      color: var(--accent);
+    }
+    .conf-raw {
+      font-size: 13px;
+      color: var(--mut);
+    }
+    .conf-track {
+      width: 100%;
+      height: 10px;
+      background: #0d1017;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--line-soft);
+    }
+    .conf-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.08s linear;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    /* 4. Emergency Bounding Box(es) Block */
+    .boxes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .box-empty {
+      padding: 12px 10px;
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--mut);
+      background: #10131b;
+      border-radius: 7px;
+      border: 1px dashed var(--line);
+    }
+    .box-card {
+      background: #10131b;
+      border: 1px solid rgba(240, 72, 38, 0.42);
+      border-left: 3px solid var(--accent);
+      border-radius: 7px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .box-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .box-card-top span {
+      color: var(--tx);
+      font-size: 12.5px;
+    }
+    .coord-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--mut);
+    }
+    .coord-line b {
+      color: var(--tx);
+      font-weight: 700;
+    }
+    .coord-line b.cyan {
+      color: var(--cyan);
+    }
+
+    /* ---------- Bottom Emergency Indicator — STRICTLY Neuton ---------- */
+    .sb-bottom {
+      padding: 16px 20px 18px;
+      border-top: 1px solid var(--line);
+      background: #0f1219;
+    }
+    .emergency-banner {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: #12151d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      font-family: 'Neuton', Georgia, serif;
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.01em;
+      /* Inactive: subtly blends into the dark sidebar surface */
+      color: #232834;
+      transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      user-select: none;
+    }
+    /* Optical centering of the dotted circle glyph `◌` against Neuton's cap/x-height midline */
+    .emergency-banner .glyph-ring {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, sans-serif;
+      font-size: 24px;
+      line-height: 1;
+      transform: translateY(1px);
+    }
+    .emergency-banner .label-text {
+      font-family: 'Neuton', Georgia, serif;
+      display: inline-block;
+      line-height: 1;
+    }
+    .emergency-banner.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(240, 72, 38, 0.55);
+      box-shadow: 0 0 24px rgba(240, 72, 38, 0.22);
+      text-shadow: 0 0 16px rgba(240, 72, 38, 0.45);
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP HEADER WITH GLOWAI LOGO -->
+  <header class="topbar">
+    <div class="brand">
+      <img id="brandLogo" src="./logo.png" alt="GlowAI">
+      <span class="brand-tag">Temporal Emergency Pulse</span>
+    </div>
+    <div class="top-right">
+      <select id="presetSelect" class="preset-sel" title="Quick load demo or server outputs">
+        <option value="">Quick Load Preset…</option>
+        <option value="sim_multi">▶ Simulation: 2 Emergency Vehicles + Trap</option>
+      </select>
+      <div class="hw-pill">
+        <span class="hw-dot"></span>
+        <span id="hwBadgeText">LOCAL AI · iGPU + NPU · 0 BYTES SENT</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace">
+    <!-- LEFT: VIDEO STAGE + TIMELINE -->
+    <section class="stage-col">
+      <div class="video-shell" id="videoShell">
+        <!-- Empty state dropzone -->
+        <div class="dropzone" id="emptyState">
+          <div class="drop-icon">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <h2>Drop dashcam video here</h2>
+          <p>Drag &amp; drop an <b>.mp4</b> video (plus optional <b>.debug.jsonl</b> / <b>.jsonl</b>), or browse files from the right sidebar.</p>
+          <div class="drop-actions">
+            <button class="primary" id="btnStartSim">▶ Run Interactive Demo (2 EVs)</button>
+          </div>
+        </div>
+
+        <!-- Video + Synthetic Demo Canvas + Bounding Box Overlay -->
+        <video id="vid" playsinline preload="metadata"></video>
+        <canvas id="simCanvas" width="1280" height="720"></canvas>
+        <canvas id="boxOverlay"></canvas>
+
+        <!-- Loading / Error overlay -->
+        <div class="stage-status" id="stageStatus">
+          <div class="spinner" id="statusSpinner"></div>
+          <div id="statusText" style="font-size:16px;font-weight:600">Processing video with Local AI…</div>
+          <div id="statusSub" style="font-size:13.5px;color:var(--mut)">OpenVINO · DL Streamer</div>
+        </div>
+      </div>
+
+      <!-- Transport + Synced Timeline -->
+      <div class="transport">
+        <div class="timeline-wrap" id="timelineWrap" title="Click to seek">
+          <canvas id="timelineCanvas" width="900" height="22"></canvas>
+          <div class="playhead" id="playhead"></div>
+        </div>
+        <div class="transport-row">
+          <div class="ctrl-group">
+            <button id="btnPlay" disabled>▶ Play</button>
+            <button id="btnPrev" disabled title="Previous frame">⟨ -1f</button>
+            <button id="btnNext" disabled title="Next frame">+1f ⟩</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-left:6px;cursor:pointer">
+              <input type="checkbox" id="chkDrawBoxes" checked style="accent-color:var(--accent)">
+              Draw JSON boxes
+            </label>
+            <span class="time-readout" id="timeReadout">0.00s / 0.00s</span>
+          </div>
+          <div class="legend">
+            <span><i class="leg-dot" style="background:#F04826"></i>CONFIRMED</span>
+            <span><i class="leg-dot" style="background:#f59e0b"></i>SUSPECT</span>
+            <span><i class="leg-dot" style="background:#22d3ee"></i>LIGHTBAR</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside class="sidebar">
+      <!-- File picker in sidebar -->
+      <div class="sb-filebar">
+        <div class="sb-filebar-row">
+          <label class="btn primary" title="Pick MP4 video (and optional .jsonl / .debug.jsonl) from disk">
+            Browse Files…
+            <input id="fileInput" type="file" multiple accept="video/mp4,video/*,.jsonl,.json">
+          </label>
+          <button id="btnRunBackend" style="display:none" title="Run backend/run_dev.py on the selected MP4">
+            Run Local AI
+          </button>
+        </div>
+        <div class="file-chip">
+          <span>Source: <b id="sourceName">No file loaded</b></span>
+          <span id="jsonlBadge" style="color:var(--mut)">—</span>
+        </div>
+      </div>
+
+      <!-- TELEMETRY STACK: Turret Road, top-to-bottom -->
+      <div class="sb-telemetry">
+        <!-- 1. FPS -->
+        <div class="t-block">
+          <div class="t-title">
+            <span>1 · Throughput</span>
+            <span id="fpsRatioTag">REAL-TIME</span>
+          </div>
+          <div class="fps-grid">
+            <div class="fps-cell">
+              <div class="fps-lbl">Processing FPS</div>
+              <div class="fps-val" id="procFps">— <span>FPS</span></div>
+            </div>
+            <div class="fps-cell">
+              <div class="fps-lbl">Video FPS</div>
+              <div class="fps-val" id="vidFps">— <span>FPS</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Per-Frame Metadata -->
+        <div class="t-block">
+          <div class="t-title">
+            <span>2 · Per-Frame Metadata</span>
+            <span id="frameIdxLbl">F #0000</span>
+          </div>
+          <div class="meta-grid">
+            <div class="meta-item">
+              <span class="meta-k">State</span>
+              <span class="meta-v"><span class="state-tag" id="metaState">NONE</span></span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-k">Timestamp</span>
+              <span class="meta-v" id="metaTime">0.000 s</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-k">Flash Rate / Colors</span>
+              <span class="meta-v" id="metaHzColors">— Hz · —</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-k">Motion</span>
+              <span class="meta-v" id="metaMotion">—</span>
+            </div>
+            <div class="meta-item wide">
+              <span class="meta-k">Devices</span>
+              <span class="meta-v" id="metaDevices">DET: iGPU · CLS: NPU · PULSE: CPU</span>
+            </div>
+            <div class="meta-item wide">
+              <span class="meta-k">Light Pulse Signal</span>
+              <div class="pulse-row">
+                <span class="meta-v" id="metaPulse">0.000</span>
+                <canvas id="pulseSpark" width="170" height="28"></canvas>
+              </div>
+            </div>
+            <div class="meta-item wide">
+              <span class="meta-k">Decision Reason</span>
+              <span class="meta-v" id="metaReason" style="font-size:13px;color:var(--mut)">Waiting for video input…</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Confidence Score -->
+        <div class="t-block">
+          <div class="t-title">
+            <span>3 · Confidence Score</span>
+            <span id="activeCountTag">0 ACTIVE</span>
+          </div>
+          <div class="conf-head">
+            <div class="conf-num" id="confPct">0.0%</div>
+            <div class="conf-raw" id="confRaw">score: 0.000</div>
+          </div>
+          <div class="conf-track">
+            <div class="conf-fill" id="confFill"></div>
+          </div>
+        </div>
+
+        <!-- 4. Current Position of Emergency Bounding Box(s) -->
+        <div class="t-block">
+          <div class="t-title">
+            <span>4 · Emergency Bounding Box(s)</span>
+            <span id="boxResTag">—</span>
+          </div>
+          <div class="boxes-list" id="boxesList">
+            <div class="box-empty">No active emergency bounding boxes</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM: ◌Emergency active in Neuton -->
+      <div class="sb-bottom">
+        <div class="emergency-banner" id="emergencyBanner" role="status" aria-live="polite">
+          <span class="glyph-ring" aria-hidden="true">◌</span>
+          <span class="label-text">Emergency active</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- Clean State & Backend Adapter ----------
+  const state = {
+    mode: 'idle',         // 'idle' | 'video' | 'sim'
+    frames: [],           // DebugFrame[] matching SPEC.md & ai/evd/types.py
+    videoFps: 30.0,
+    duration: 0,
+    frameW: 1280,
+    frameH: 720,
+    rawVideoFile: null,
+    simPlaying: false,
+    simT: 0,
+    simLastTs: 0,
+  };
+
+  const vid = $('vid');
+  const simCanvas = $('simCanvas');
+  const boxOverlay = $('boxOverlay');
+  const timelineCanvas = $('timelineCanvas');
+  const pulseSpark = $('pulseSpark');
+
+  // Parse .jsonl or .debug.jsonl (supports both SPEC format and debug format)
+  function parseJsonl(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    return lines.map((line, i) => {
+      const obj = JSON.parse(line);
+      return {
+        frame: obj.frame ?? i,
+        t: typeof obj.t === 'number' ? obj.t : i / 30.0,
+        fps: obj.fps ?? null,
+        devices: obj.devices ?? null,
+        emergency_active: !!obj.emergency_active,
+        vehicles: Array.isArray(obj.vehicles) ? obj.vehicles : [],
+        candidates: Array.isArray(obj.candidates) ? obj.candidates : [],
+      };
+    });
+  }
+
+  // Exact MP4 stts frame-rate reader (fallback when .jsonl has no `t` timestamps)
+  async function probeMp4Fps(file) {
+    try {
+      const buf = new DataView(await file.slice(0, Math.min(file.size, 4 * 1024 * 1024)).arrayBuffer());
+      const str = (o, n) => String.fromCharCode(...new Uint8Array(buf.buffer, o, n));
+      function walk(s, e, cb) {
+        let p = s;
+        while (p + 8 <= e) {
+          let sz = buf.getUint32(p), tp = str(p + 4, 4), hd = 8;
+          if (sz === 1 && p + 16 <= e) { sz = Number(buf.getBigUint64(p + 8)); hd = 16; }
+          else if (sz === 0) sz = e - p;
+          if (sz < hd || p + sz > e) break;
+          cb(tp, p + hd, p + sz);
+          p += sz;
+        }
+      }
+      let bestFps = null;
+      walk(0, buf.byteLength, (tp, s, e) => {
+        if (tp === 'moov') walk(s, e, (tp2, s2, e2) => {
+          if (tp2 === 'trak') {
+            let isVid = false, ts = 0, total = 0, dur = 0;
+            walk(s2, e2, (tp3, s3, e3) => {
+              if (tp3 === 'mdia') walk(s3, e3, (tp4, s4, e4) => {
+                if (tp4 === 'hdlr' && e4 - s4 >= 12 && str(s4 + 8, 4) === 'vide') isVid = true;
+                if (tp4 === 'mdhd') {
+                  const v = buf.getUint8(s4);
+                  ts = v === 1 ? buf.getUint32(s4 + 20) : buf.getUint32(s4 + 12);
+                }
+                if (tp4 === 'minf') walk(s4, e4, (tp5, s5, e5) => {
+                  if (tp5 === 'stbl') walk(s5, e5, (tp6, s6, e6) => {
+                    if (tp6 === 'stts') {
+                      const cnt = buf.getUint32(s6 + 4);
+                      let q = s6 + 8;
+                      for (let i = 0; i < cnt && q + 8 <= e6; i++, q += 8) {
+                        const c = buf.getUint32(q), d = buf.getUint32(q + 4);
+                        total += c; dur += c * d;
+                      }
+                    }
+                  });
+                });
+              });
+            });
+            if (isVid && ts > 0 && dur > 0 && total > 1) bestFps = (total * ts) / dur;
+          }
+        });
+      });
+      return bestFps;
+    } catch { return null; }
+  }
+
+  // Binary search frame at timestamp `t`
+  function frameIndexAtTime(t) {
+    const fs = state.frames;
+    if (!fs.length) return -1;
+    let lo = 0, hi = fs.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (fs[mid].t <= t + 1e-4) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  // ---------- Render Alert Timeline ----------
+  function drawTimeline() {
+    const ctx = timelineCanvas.getContext('2d');
+    const w = timelineCanvas.width, h = timelineCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#0b0e14';
+    ctx.fillRect(0, 0, w, h);
+
+    const fs = state.frames;
+    const dur = Math.max(state.duration, fs.length ? fs[fs.length - 1].t : 0, 0.01);
+    if (!fs.length) return;
+
+    const barW = Math.max(2, Math.ceil(w / fs.length));
+    for (let i = 0; i < fs.length; i++) {
+      const f = fs[i];
+      const x = Math.floor((f.t / dur) * w);
+      if (f.emergency_active) {
+        ctx.fillStyle = '#F04826';
+        ctx.fillRect(x, 0, barW, h);
+      } else if (f.candidates && f.candidates.some(c => c.state === 'SUSPECT')) {
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.65)';
+        ctx.fillRect(x, Math.floor(h * 0.35), barW, Math.ceil(h * 0.65));
+      }
+    }
+  }
+
+  // ---------- Render Pulse Sparkline ----------
+  function drawSparkline(idx) {
+    const ctx = pulseSpark.getContext('2d');
+    const w = pulseSpark.width, h = pulseSpark.height;
+    ctx.clearRect(0, 0, w, h);
+    const fs = state.frames;
+    if (!fs.length || idx < 0) return;
+
+    const win = 45;
+    const start = Math.max(0, idx - win + 1);
+    const vals = [];
+    for (let i = start; i <= idx; i++) {
+      const f = fs[i];
+      const all = [...(f.vehicles || []), ...(f.candidates || [])];
+      const p = all.reduce((m, v) => Math.max(m, Number(v.pulse || 0)), 0);
+      vals.push(p);
+    }
+    const maxV = Math.max(0.5, ...vals);
+    ctx.strokeStyle = fs[idx].emergency_active ? '#F04826' : '#8b95a9';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    vals.forEach((v, k) => {
+      const x = (k / Math.max(1, win - 1)) * (w - 4) + 2;
+      const y = h - 3 - (v / maxV) * (h - 6);
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  // ---------- Render Video Bounding Boxes ----------
+  function drawOverlayBoxes(f) {
+    const ctx = boxOverlay.getContext('2d');
+    const rect = boxOverlay.getBoundingClientRect();
+    if (boxOverlay.width !== Math.round(rect.width) || boxOverlay.height !== Math.round(rect.height)) {
+      boxOverlay.width = Math.round(rect.width);
+      boxOverlay.height = Math.round(rect.height);
+    }
+    ctx.clearRect(0, 0, boxOverlay.width, boxOverlay.height);
+    if (!$('chkDrawBoxes').checked || !f) return;
+
+    const vw = state.frameW || 1280, vh = state.frameH || 720;
+    const scale = Math.min(boxOverlay.width / vw, boxOverlay.height / vh);
+    const ox = (boxOverlay.width - vw * scale) / 2;
+    const oy = (boxOverlay.height - vh * scale) / 2;
+
+    // Suspects (subtle amber dashed)
+    for (const c of (f.candidates || [])) {
+      if (c.state === 'SUSPECT' && Array.isArray(c.box_2d)) {
+        const [x1, y1, x2, y2] = c.box_2d;
+        ctx.save();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(ox + x1 * scale, oy + y1 * scale, (x2 - x1) * scale, (y2 - y1) * scale);
+        ctx.restore();
+      }
+    }
+
+    // Active emergency vehicles (#F04826) + lightbar (#22d3ee)
+    (f.vehicles || []).forEach((v, idx) => {
+      if (!Array.isArray(v.box_2d)) return;
+      const [x1, y1, x2, y2] = v.box_2d;
+      const rx = ox + x1 * scale, ry = oy + y1 * scale;
+      const rw = (x2 - x1) * scale, rh = (y2 - y1) * scale;
+
+      ctx.strokeStyle = '#F04826';
+      ctx.lineWidth = 2.6;
+      ctx.strokeRect(rx, ry, rw, rh);
+
+      const tag = `#${v.track_id ?? idx + 1} ${Math.round((v.confidence ?? 0) * 100)}%${v.motion && v.motion !== 'unknown' ? ' · ' + v.motion : ''}`;
+      ctx.font = '700 13px "Turret Road", monospace';
+      const tw = ctx.measureText(tag).width + 12;
+      ctx.fillStyle = '#F04826';
+      ctx.fillRect(rx, Math.max(0, ry - 22), tw, 22);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(tag, rx + 6, Math.max(15, ry - 6));
+
+      if (Array.isArray(v.lightbar_box_2d) && v.lightbar_box_2d.length === 4) {
+        const [lx1, ly1, lx2, ly2] = v.lightbar_box_2d;
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ox + lx1 * scale, oy + ly1 * scale, (lx2 - lx1) * scale, (ly2 - ly1) * scale);
+      }
+    });
+  }
+
+  // ---------- Update All Sidebar Panels ----------
+  function renderFrameTelemetry(t) {
+    const dur = Math.max(state.duration, state.frames.length ? state.frames[state.frames.length - 1].t : 0, 0.01);
+    $('playhead').style.left = `${Math.min(100, Math.max(0, (t / dur) * 100))}%`;
+    $('timeReadout').textContent = `${t.toFixed(2)}s / ${dur.toFixed(2)}s`;
+
+    const idx = frameIndexAtTime(t);
+    const f = idx >= 0 ? state.frames[idx] : null;
+
+    $('vidFps').innerHTML = `${state.videoFps ? state.videoFps.toFixed(1) : '—'} <span>FPS</span>`;
+    $('boxResTag').textContent = `${state.frameW}×${state.frameH}`;
+
+    if (!f) {
+      $('procFps').innerHTML = `— <span>FPS</span>`;
+      $('frameIdxLbl').textContent = `F #0000`;
+      $('metaTime').textContent = `${t.toFixed(3)} s`;
+      $('metaState').textContent = 'NO JSONL';
+      $('metaState').className = 'state-tag';
+      $('metaHzColors').textContent = '— Hz · —';
+      $('metaMotion').textContent = '—';
+      $('metaPulse').textContent = '0.000';
+      $('metaReason').textContent = state.mode === 'video'
+        ? 'Video playing (load matching .debug.jsonl or run Local AI for telemetry)'
+        : 'Waiting for video input…';
+      $('confPct').textContent = '0.0%';
+      $('confPct').className = 'conf-num';
+      $('confRaw').textContent = 'score: 0.000';
+      $('confFill').style.width = '0%';
+      $('activeCountTag').textContent = '0 ACTIVE';
+      $('boxesList').innerHTML = `<div class="box-empty">No active emergency bounding boxes</div>`;
+      $('emergencyBanner').classList.remove('active');
+      $('videoShell').classList.remove('alert-border');
+      return;
+    }
+
+    const pFps = f.fps != null ? Number(f.fps) : null;
+    $('procFps').innerHTML = `${pFps ? pFps.toFixed(1) : '—'} <span>FPS</span>`;
+    if (pFps && state.videoFps) {
+      $('fpsRatioTag').textContent = pFps >= state.videoFps ? `${(pFps / state.videoFps).toFixed(1)}× REAL-TIME` : 'PROCESSING';
+    }
+
+    $('frameIdxLbl').textContent = `F #${String(f.frame).padStart(4, '0')}`;
+    $('metaTime').textContent = `${Number(f.t).toFixed(3)} s`;
+
+    const activeVehs = f.emergency_active ? (f.vehicles || []) : [];
+    const topCand = (f.candidates || []).slice().sort((a, b) => (b.certainty ?? b.confidence ?? 0) - (a.certainty ?? a.confidence ?? 0))[0];
+    const lead = activeVehs[0] || topCand || null;
+
+    const st = activeVehs.length ? (lead?.state || 'CONFIRMED') : (lead?.state || 'NONE');
+    $('metaState').textContent = st;
+    $('metaState').className = `state-tag ${st}`;
+
+    const hz = lead?.flash_hz ? `${Number(lead.flash_hz).toFixed(1)} Hz` : '0.0 Hz';
+    const cols = (lead?.colors && lead.colors.length) ? lead.colors.join('/') : 'none';
+    $('metaHzColors').textContent = `${hz} · ${cols}`;
+    $('metaMotion').textContent = lead?.motion || '—';
+
+    if (f.devices && Object.keys(f.devices).length) {
+      $('metaDevices').textContent = Object.entries(f.devices).map(([k, v]) => `${k.toUpperCase()}: ${v}`).join(' · ');
+    }
+
+    const pulseVal = lead?.pulse != null ? Number(lead.pulse) : 0;
+    $('metaPulse').textContent = pulseVal.toFixed(3);
+    drawSparkline(idx);
+
+    $('metaReason').textContent = lead?.reason || (f.emergency_active ? 'Active emergency strobe confirmed' : 'No emergency flash pattern');
+
+    // Confidence score (max over active vehicles, or top candidate certainty)
+    const peakConf = activeVehs.length
+      ? Math.max(...activeVehs.map(v => Number(v.confidence ?? v.certainty ?? 0)))
+      : Number(lead?.certainty ?? lead?.confidence ?? 0);
+    const pct = Math.min(100, Math.max(0, peakConf * 100));
+    $('confPct').textContent = `${pct.toFixed(1)}%`;
+    $('confPct').className = f.emergency_active ? 'conf-num hot' : 'conf-num';
+    $('confRaw').textContent = `score: ${peakConf.toFixed(3)}`;
+    $('confFill').style.width = `${pct}%`;
+    $('activeCountTag').textContent = `${activeVehs.length} ACTIVE`;
+
+    // Multi-vehicle Emergency Bounding Box(es) list
+    if (!activeVehs.length) {
+      $('boxesList').innerHTML = `<div class="box-empty">No active emergency bounding boxes</div>`;
+    } else {
+      $('boxesList').innerHTML = activeVehs.map((v, i) => {
+        const b = Array.isArray(v.box_2d) ? `[${v.box_2d.join(', ')}]` : '—';
+        const lb = Array.isArray(v.lightbar_box_2d) ? `[${v.lightbar_box_2d.join(', ')}]` : '—';
+        const vConf = ((v.confidence ?? 0) * 100).toFixed(1) + '%';
+        const vLabel = v.vehicle_type ? v.vehicle_type.toUpperCase() : 'EMERGENCY';
+        return `<div class="box-card">
+          <div class="box-card-top">
+            <div>#${v.track_id ?? (i + 1)} ${vLabel}</div>
+            <span>${vConf}${v.motion && v.motion !== 'unknown' ? ' · ' + v.motion : ''}</span>
+          </div>
+          <div class="coord-line"><span>Vehicle box_2d</span><b>${b}</b></div>
+          <div class="coord-line"><span>Lightbar box_2d</span><b class="cyan">${lb}</b></div>
+        </div>`;
+      }).join('');
+    }
+
+    // Bottom Neuton ◌Emergency active indicator
+    $('emergencyBanner').classList.toggle('active', !!f.emergency_active);
+    $('videoShell').classList.toggle('alert-border', !!f.emergency_active);
+
+    if (state.mode === 'video') drawOverlayBoxes(f);
+  }
+
+  // ---------- Load Local Files (Drag & Drop or Sidebar Picker) ----------
+  async function handleFiles(fileList) {
+    const arr = Array.from(fileList || []);
+    if (!arr.length) return;
+    stopSim();
+
+    const vidFile = arr.find(f => /\.(mp4|mov|webm|m4v)$/i.test(f.name) || f.type.startsWith('video/'));
+    const jsonls = arr.filter(f => /\.(jsonl|json)$/i.test(f.name));
+    // Prefer .debug.jsonl over plain .jsonl if both were selected
+    const dbgFile = jsonls.find(f => f.name.endsWith('.debug.jsonl')) || jsonls[0] || null;
+
+    if (vidFile) {
+      state.mode = 'video';
+      state.rawVideoFile = vidFile;
+      $('emptyState').style.display = 'none';
+      simCanvas.style.display = 'none';
+      vid.style.display = 'block';
+      boxOverlay.style.display = 'block';
+
+      vid.src = URL.createObjectURL(vidFile);
+      $('sourceName').textContent = vidFile.name;
+      const probed = await probeMp4Fps(vidFile);
+      if (probed) state.videoFps = probed;
+
+      await new Promise(res => {
+        vid.onloadedmetadata = () => {
+          state.duration = vid.duration || 0;
+          state.frameW = vid.videoWidth || 1280;
+          state.frameH = vid.videoHeight || 720;
+          res();
+        };
+        vid.onerror = () => res();
+      });
+
+      $('btnPlay').disabled = false;
+      $('btnPrev').disabled = false;
+      $('btnNext').disabled = false;
+    }
+
+    if (dbgFile) {
+      const txt = await dbgFile.text();
+      state.frames = parseJsonl(txt);
+      if (state.frames.length > 1) {
+        const span = state.frames[state.frames.length - 1].t - state.frames[0].t;
+        if (span > 0 && !vidFile) state.videoFps = (state.frames.length - 1) / span;
+        if (!state.duration) state.duration = state.frames[state.frames.length - 1].t;
+      }
+      $('jsonlBadge').textContent = `${state.frames.length} frames`;
+      $('jsonlBadge').style.color = 'var(--ok)';
+    } else if (vidFile) {
+      // Check if server has matching outputs/<stem>.debug.jsonl
+      const stem = vidFile.name.replace(/\.[^.]+$/, '');
+      const loaded = await tryLoadServerJsonl(stem);
+      if (!loaded) {
+        state.frames = [];
+        $('jsonlBadge').textContent = 'no JSONL';
+        $('jsonlBadge').style.color = 'var(--mut)';
+      }
+    }
+
+    drawTimeline();
+    renderFrameTelemetry(vid.currentTime || 0);
+  }
+
+  async function tryLoadServerJsonl(stem) {
+    if (location.protocol === 'file:') return false;
+    try {
+      const r = await fetch(`/api/clip/${encodeURIComponent(stem)}.debug.jsonl`);
+      if (!r.ok) return false;
+      state.frames = parseJsonl(await r.text());
+      $('jsonlBadge').textContent = `${state.frames.length} frames (auto)`;
+      $('jsonlBadge').style.color = 'var(--ok)';
+      return true;
+    } catch { return false; }
+  }
+
+  // ---------- Built-in Interactive 2-Vehicle Demo Simulation ----------
+  function buildSimFrames() {
+    const fps = 30, dur = 12.0, total = fps * dur;
+    const out = [];
+    for (let i = 0; i < total; i++) {
+      const t = i / fps;
+      const vehicles = [], candidates = [];
+      let active = false;
+
+      // 1.5s - 3.0s: Trap car with amber hazard lights (stays rejected!)
+      if (t >= 1.2 && t < 3.4) {
+        candidates.push({
+          track_id: 4,
+          confidence: 0.14,
+          certainty: 0.14,
+          box_2d: [230, 340, 430, 485],
+          state: 'NONE',
+          flash_hz: 1.5,
+          colors: ['amber'],
+          motion: 'stationary',
+          pulse: 0.22 * (Math.sin(t * 2 * Math.PI * 1.5) > 0 ? 1 : 0.1),
+          reason: 'amber blinker (turn signal or hazard) -> rejected',
+        });
+      }
+
+      // Vehicle #7: Approaching Ambulance (3.2s SUSPECT -> 3.7s CONFIRMED -> 10.6s)
+      if (t >= 3.2 && t <= 10.6) {
+        const prog = Math.min(1, (t - 3.2) / 6.5);
+        const w = Math.round(130 + prog * 230), h = Math.round(95 + prog * 165);
+        const cx = Math.round(640 - prog * 150), cy = Math.round(330 + prog * 70);
+        const box = [cx - (w >> 1), cy - (h >> 1), cx + (w >> 1), cy + (h >> 1)];
+        const lb = [box[0] + Math.round(w * 0.2), box[1] - 6, box[2] - Math.round(w * 0.2), box[1] + Math.round(h * 0.16)];
+        const pulse = 0.5 + 0.48 * Math.abs(Math.sin(t * Math.PI * 4.2));
+        if (t < 3.75) {
+          candidates.push({
+            track_id: 7, confidence: 0.42, certainty: 0.42, box_2d: box, lightbar_box_2d: lb,
+            state: 'SUSPECT', flash_hz: 4.2, colors: ['blue', 'red'], motion: 'approaching',
+            pulse, vehicle_type: 'ambulance', reason: 'lamp started flashing (blue/red), verifying cycle…',
+          });
+        } else {
+          active = true;
+          const conf = Math.min(0.96, 0.76 + (t - 3.75) * 0.08);
+          vehicles.push({
+            track_id: 7, confidence: conf, certainty: conf, box_2d: box, lightbar_box_2d: lb,
+            state: 'CONFIRMED', flash_hz: 4.2, colors: ['blue', 'red'], motion: 'approaching',
+            pulse, vehicle_type: 'ambulance', reason: 'lamp flashes 6 on/off at 4.2 Hz, blue/red, alternating',
+          });
+        }
+      }
+
+      // Vehicle #12: Second simultaneous Police escort vehicle (6.0s -> 9.8s) to showcase multi-box UI!
+      if (t >= 6.0 && t <= 9.8) {
+        active = true;
+        const prog2 = (t - 6.0) / 3.8;
+        const box2 = [Math.round(790 + prog2 * 95), Math.round(335 + prog2 * 35), Math.round(975 + prog2 * 130), Math.round(455 + prog2 * 60)];
+        const lb2 = [box2[0] + 32, box2[1] - 5, box2[2] - 32, box2[1] + 18];
+        const conf2 = Math.min(0.91, 0.72 + prog2 * 0.22);
+        vehicles.push({
+          track_id: 12, confidence: conf2, certainty: conf2, box_2d: box2, lightbar_box_2d: lb2,
+          state: 'CONFIRMED', flash_hz: 3.8, colors: ['blue'], motion: 'approaching',
+          pulse: 0.45 + 0.45 * Math.abs(Math.cos(t * Math.PI * 3.8)),
+          vehicle_type: 'police', reason: 'lamp flashes 5 on/off at 3.8 Hz, blue, alternating',
+        });
+      }
+
+      out.push({
+        frame: i,
+        t: Number(t.toFixed(4)),
+        fps: Number((36.4 + Math.sin(i * 0.2) * 1.8).toFixed(1)),
+        devices: { detector: 'iGPU (INT8)', classifier: 'NPU', pulse: 'CPU' },
+        emergency_active: active,
+        vehicles,
+        candidates,
+      });
+    }
+    return out;
+  }
+
+  function renderSimScene(f) {
+    const ctx = simCanvas.getContext('2d');
+    const w = simCanvas.width, h = simCanvas.height;
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#0c1220');
+    g.addColorStop(0.48, '#151c2c');
+    g.addColorStop(0.49, '#11141c');
+    g.addColorStop(1, '#090b10');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Perspective highway lanes
+    ctx.strokeStyle = '#283044';
+    ctx.lineWidth = 2;
+    [[640, 350, 120, 720], [640, 350, 640, 720], [640, 350, 1160, 720]].forEach(([x1, y1, x2, y2]) => {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    });
+
+    const drawVehShape = (v, isAlert) => {
+      const [x1, y1, x2, y2] = v.box_2d;
+      const bw = x2 - x1, bh = y2 - y1;
+      ctx.fillStyle = '#1f2636';
+      ctx.fillRect(x1, y1, bw, bh);
+      ctx.fillStyle = '#2d374d';
+      ctx.fillRect(x1 + bw * 0.14, y1 + bh * 0.12, bw * 0.72, bh * 0.32);
+
+      if (Array.isArray(v.lightbar_box_2d)) {
+        const [lx1, ly1, lx2, ly2] = v.lightbar_box_2d;
+        const phase = Math.sin(f.t * Math.PI * (v.flash_hz || 4) * 2) > 0;
+        ctx.save();
+        ctx.shadowBlur = isAlert ? 26 : 12;
+        ctx.shadowColor = phase ? '#38bdf8' : '#F04826';
+        ctx.fillStyle = phase ? '#38bdf8' : '#F04826';
+        const mid = (lx1 + lx2) / 2;
+        ctx.fillRect(phase ? lx1 : mid, ly1, (lx2 - lx1) / 2, ly2 - ly1);
+        ctx.restore();
+      }
+    };
+
+    (f.candidates || []).forEach(c => drawVehShape(c, false));
+    (f.vehicles || []).forEach(v => drawVehShape(v, true));
+    drawOverlayBoxes(f);
+  }
+
+  function startSim() {
+    vid.pause();
+    state.mode = 'sim';
+    state.frames = buildSimFrames();
+    state.videoFps = 30.0;
+    state.duration = 12.0;
+    state.frameW = 1280;
+    state.frameH = 720;
+    state.simT = 0;
+    state.simPlaying = true;
+    state.simLastTs = performance.now();
+
+    $('emptyState').style.display = 'none';
+    vid.style.display = 'none';
+    simCanvas.style.display = 'block';
+    boxOverlay.style.display = 'block';
+    $('sourceName').textContent = 'Interactive Simulation (2 EVs)';
+    $('jsonlBadge').textContent = '360 frames';
+    $('jsonlBadge').style.color = 'var(--ok)';
+    $('btnPlay').disabled = false;
+    $('btnPrev').disabled = false;
+    $('btnNext').disabled = false;
+    $('btnPlay').textContent = '⏸ Pause';
+
+    drawTimeline();
+    requestAnimationFrame(simLoop);
+  }
+
+  function stopSim() {
+    state.simPlaying = false;
+  }
+
+  function simLoop(now) {
+    if (state.mode !== 'sim' || !state.simPlaying) return;
+    const dt = Math.min(0.1, (now - state.simLastTs) / 1000);
+    state.simLastTs = now;
+    state.simT += dt;
+    if (state.simT > state.duration) state.simT = 0;
+    const idx = frameIndexAtTime(state.simT);
+    if (idx >= 0) renderSimScene(state.frames[idx]);
+    renderFrameTelemetry(state.simT);
+    requestAnimationFrame(simLoop);
+  }
+
+  // ---------- Server Clip Loader & Local AI Runner (when served via serve.py) ----------
+  async function initServerCapabilities() {
+    if (location.protocol === 'file:') return;
+    try {
+      const r = await fetch('/api/clips');
+      if (!r.ok) return;
+      const data = await r.json();
+      const sel = $('presetSelect');
+      (data.clips || []).forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = `srv:${c.id}`;
+        opt.textContent = `${c.group}: ${c.name}`;
+        sel.appendChild(opt);
+      });
+      if (data.can_run_ai) {
+        $('btnRunBackend').style.display = 'inline-flex';
+      }
+    } catch {}
+  }
+
+  async function loadServerClip(id) {
+    stopSim();
+    $('stageStatus').style.display = 'flex';
+    $('statusSpinner').style.display = 'block';
+    $('statusText').textContent = `Loading ${id}…`;
+    try {
+      const jr = await fetch(`/api/clip/${id}.debug.jsonl`);
+      if (!jr.ok) throw new Error('Could not load debug JSONL');
+      state.frames = parseJsonl(await jr.text());
+      state.mode = 'video';
+      $('emptyState').style.display = 'none';
+      simCanvas.style.display = 'none';
+      vid.style.display = 'block';
+      boxOverlay.style.display = 'block';
+      vid.src = `/api/clip/${id}.mp4`;
+      await new Promise((res, rej) => {
+        vid.onloadedmetadata = () => {
+          state.duration = vid.duration || (state.frames.at(-1)?.t ?? 0);
+          state.frameW = vid.videoWidth || 1280;
+          state.frameH = vid.videoHeight || 720;
+          res();
+        };
+        vid.onerror = () => rej(new Error('Browser could not decode MP4'));
+      });
+      if (state.frames.length > 1) {
+        const sp = state.frames.at(-1).t - state.frames[0].t;
+        if (sp > 0) state.videoFps = (state.frames.length - 1) / sp;
+      }
+      $('sourceName').textContent = id.split('/').pop() + '.mp4';
+      $('jsonlBadge').textContent = `${state.frames.length} frames`;
+      $('jsonlBadge').style.color = 'var(--ok)';
+      $('btnPlay').disabled = false;
+      $('btnPrev').disabled = false;
+      $('btnNext').disabled = false;
+      $('stageStatus').style.display = 'none';
+      drawTimeline();
+      renderFrameTelemetry(0);
+    } catch (e) {
+      $('statusSpinner').style.display = 'none';
+      $('statusText').textContent = 'Could not load clip';
+      $('statusSub').textContent = e.message;
+      setTimeout(() => { $('stageStatus').style.display = 'none'; }, 2600);
+    }
+  }
+
+  // ---------- Wire Events ----------
+  $('btnStartSim').onclick = startSim;
+  $('fileInput').onchange = e => handleFiles(e.target.files);
+
+  const shell = $('videoShell');
+  shell.addEventListener('dragover', e => { e.preventDefault(); shell.classList.add('dragover'); });
+  shell.addEventListener('dragleave', () => shell.classList.remove('dragover'));
+  shell.addEventListener('drop', e => {
+    e.preventDefault();
+    shell.classList.remove('dragover');
+    handleFiles(e.dataTransfer.files);
+  });
+
+  $('btnPlay').onclick = () => {
+    if (state.mode === 'sim') {
+      state.simPlaying = !state.simPlaying;
+      $('btnPlay').textContent = state.simPlaying ? '⏸ Pause' : '▶ Play';
+      if (state.simPlaying) { state.simLastTs = performance.now(); requestAnimationFrame(simLoop); }
+    } else if (state.mode === 'video') {
+      if (vid.paused) vid.play(); else vid.pause();
+    }
+  };
+
+  vid.addEventListener('play', () => { $('btnPlay').textContent = '⏸ Pause'; syncVideoLoop(); });
+  vid.addEventListener('pause', () => { $('btnPlay').textContent = '▶ Play'; renderFrameTelemetry(vid.currentTime); });
+  vid.addEventListener('seeked', () => renderFrameTelemetry(vid.currentTime));
+  vid.addEventListener('timeupdate', () => renderFrameTelemetry(vid.currentTime));
+
+  function syncVideoLoop() {
+    if (vid.paused || vid.ended || state.mode !== 'video') return;
+    renderFrameTelemetry(vid.currentTime);
+    requestAnimationFrame(syncVideoLoop);
+  }
+
+  function stepFrame(dir) {
+    const dt = 1 / Math.max(1, state.videoFps || 30);
+    if (state.mode === 'sim') {
+      state.simPlaying = false;
+      $('btnPlay').textContent = '▶ Play';
+      state.simT = Math.max(0, Math.min(state.duration, state.simT + dir * dt));
+      const idx = frameIndexAtTime(state.simT);
+      if (idx >= 0) renderSimScene(state.frames[idx]);
+      renderFrameTelemetry(state.simT);
+    } else if (state.mode === 'video') {
+      vid.pause();
+      vid.currentTime = Math.max(0, Math.min(vid.duration || state.duration, vid.currentTime + dir * dt));
+    }
+  }
+  $('btnPrev').onclick = () => stepFrame(-1);
+  $('btnNext').onclick = () => stepFrame(1);
+  $('chkDrawBoxes').onchange = () => {
+    const t = state.mode === 'sim' ? state.simT : (vid.currentTime || 0);
+    if (state.mode === 'sim') {
+      const idx = frameIndexAtTime(t);
+      if (idx >= 0) renderSimScene(state.frames[idx]);
+    } else {
+      renderFrameTelemetry(t);
+    }
+  };
+
+  $('timelineWrap').addEventListener('click', e => {
+    const r = $('timelineWrap').getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const t = frac * Math.max(state.duration, 0.01);
+    if (state.mode === 'sim') {
+      state.simT = t;
+      const idx = frameIndexAtTime(t);
+      if (idx >= 0) renderSimScene(state.frames[idx]);
+      renderFrameTelemetry(t);
+    } else if (state.mode === 'video') {
+      vid.currentTime = t;
+    }
+  });
+
+  $('presetSelect').onchange = e => {
+    const v = e.target.value;
+    if (!v) return;
+    if (v === 'sim_multi') startSim();
+    else if (v.startsWith('srv:')) loadServerClip(v.slice(4));
+  };
+
+  $('btnRunBackend').onclick = async () => {
+    if (!state.rawVideoFile) {
+      alert('Pick or drop an .mp4 file first.');
+      return;
+    }
+    $('stageStatus').style.display = 'flex';
+    $('statusSpinner').style.display = 'block';
+    $('statusText').textContent = `Running Local AI on ${state.rawVideoFile.name}…`;
+    $('statusSub').textContent = 'Executing backend/run_dev.py locally (0 bytes sent to cloud)';
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'X-Filename': encodeURIComponent(state.rawVideoFile.name) },
+        body: state.rawVideoFile,
+      });
+      const out = await res.json();
+      if (!res.ok) throw new Error(out.error || 'Analysis failed');
+      await loadServerClip(out.clip_id);
+      // Pre-annotated video already has overlay drawn by backend, turn off double boxes by default
+      $('chkDrawBoxes').checked = false;
+      renderFrameTelemetry(vid.currentTime || 0);
+    } catch (err) {
+      $('statusSpinner').style.display = 'none';
+      $('statusText').textContent = 'Local AI run failed';
+      $('statusSub').textContent = err.message;
+      setTimeout(() => { $('stageStatus').style.display = 'none'; }, 3500);
+    }
+  };
+
+  initServerCapabilities();
+})();
+</script>
+</body>
+</html>

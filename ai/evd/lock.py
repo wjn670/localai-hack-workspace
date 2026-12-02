@@ -14,6 +14,8 @@ bursts (1.1 s). Once a vehicle has `lock.on_s` of weighted flash evidence it is 
     evidence `lock.near_synced_div` times slower; other vehicles `near_div` / `far_div`.
   - with `lock.mute_synced`, such a vehicle (near, in the lock's rhythm, dimmer) is not reported at
     all while the lock lasts.
+  - a box that overlaps the locked one (`lock.same_overlap`: a second track or detection on the same
+    vehicle) is the vehicle itself, not a neighbour: it is never slowed or muted.
 Never locks: a reflection (lamps in sync with a brighter vehicle) or a box wider than
 `fusion.max_box_width` (the dashcam's own bonnet). Penalties use the locks of the previous frame.
 Contract with the overlay and viewers: team/LOCK_PLAN.md.
@@ -48,6 +50,14 @@ class _Ghost:
     lock: _Lock
     box: Box
     expire_t: float
+
+
+def _same_vehicle(a: Box, b: Box, limit: float) -> bool:
+    """Two boxes cover the same vehicle: they overlap by `limit` of the smaller one (also when one holds the other)."""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    smaller = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return w > 0 and h > 0 and smaller > 0 and w * h / smaller >= limit
 
 
 def _centre_distance(a: Box, b: Box) -> float:
@@ -104,7 +114,7 @@ class LockManager:
         for v in vehicles:
             div = 1.0
             for tid, lk in self._prev.items():
-                if tid == v.track_id or lk.last_box is None:
+                if tid == v.track_id or lk.last_box is None or _same_vehicle(v.box, lk.last_box, c["same_overlap"]):
                     continue
                 if _centre_distance(v.box, lk.last_box) <= c["near_widths"]:
                     lock_rhythm = rhythms.get(tid) or lk.rhythm
@@ -159,6 +169,7 @@ class LockManager:
             # Lit up by a lock of the previous frame: near it, dimmer, in its rhythm.
             lit_by_lock = not lk.locked and any(
                 tid != v.track_id and other.last_box is not None
+                and not _same_vehicle(v.box, other.last_box, c["same_overlap"])
                 and _centre_distance(v.box, other.last_box) <= c["near_widths"]
                 and brightness.get(v.track_id, 0.0) <= brightness.get(tid, 1e9)
                 and synced(rhythms.get(v.track_id), rhythms.get(tid) or other.rhythm, c["sync_corr"])

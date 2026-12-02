@@ -142,4 +142,4 @@ lock:
   near_div: 1.0           # near, own rhythm (a second ambulance in a convoy)
   far_div: 1.0            # anywhere else
   mute_synced: true       # near, in its rhythm and dimmer: not reported at all while the lock lasts
-
+  same_overlap: 0.5       # a box covering the locked one by this share of the smaller box is the same vehicle: never slowed or muted

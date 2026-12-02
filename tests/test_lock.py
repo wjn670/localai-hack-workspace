@@ -114,3 +114,21 @@ def test_ordinary_cars_never_lock():
         for g in truth:
             if g["kind"] != "ambulance":
                 assert not on_vehicle(r, g["box"], locked_only=True), "%s locked at %.2f s" % (g["kind"], t)
+
+
+def test_box_on_the_locked_vehicle_is_not_a_neighbour():
+    """A second track on the locked vehicle itself is never slowed; a car beside it is (when in its rhythm)."""
+    from ai.evd.lock import LockManager, _Lock, _same_vehicle
+    from ai.evd.types import VehicleResult
+    cfg = load_config(overrides=LOCK_ON)
+    manager = LockManager(cfg)
+    lock = _Lock()
+    lock.locked, lock.last_box = True, (100.0, 100.0, 300.0, 250.0)
+    manager._prev = {1: lock}
+    same_overlap = manager.c["same_overlap"]
+    twin = (110.0, 105.0, 290.0, 245.0)
+    assert _same_vehicle(twin, lock.last_box, same_overlap)
+    assert _same_vehicle((0.0, 0.0, 600.0, 400.0), lock.last_box, same_overlap)  # a box holding the locked one
+    assert not _same_vehicle((330.0, 100.0, 520.0, 250.0), lock.last_box, same_overlap)  # a car beside it
+    vehicle = VehicleResult(track_id=2, box=twin, confidence=0.5, state="SUSPECT")
+    assert manager.divisors([vehicle], {}) == {}  # not slowed

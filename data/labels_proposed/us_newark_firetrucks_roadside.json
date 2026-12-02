@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:06:07.391Z",
+  "source": "gemini, unconfirmed",
+  "clip": "us_newark_firetrucks_roadside",
+  "video_file": "us_newark_firetrucks_roadside.mp4",
+  "split": "tune",
+  "fps": 30.0,
+  "frame_count": 1148,
+  "duration_s": 38.2667,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.0,
+      "end_s": 20.3,
+      "start_frame": 0,
+      "end_frame": 609,
+      "notes": "fire_truck, near, day"
+    },
+    {
+      "kind": "active",
+      "start_s": 21.0,
+      "end_s": 37.0,
+      "start_frame": 630,
+      "end_frame": 1110,
+      "notes": "fire_truck, near, day"
+    }
+  ]
+}

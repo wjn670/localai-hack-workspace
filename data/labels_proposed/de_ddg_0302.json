@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:02:39.430Z",
+  "source": "gemini, unconfirmed",
+  "clip": "de_ddg_0302",
+  "video_file": "de_ddg_0302.mp4",
+  "split": "tune",
+  "fps": 30.0,
+  "frame_count": 893,
+  "duration_s": 29.7667,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.0,
+      "end_s": 29.8,
+      "start_frame": 0,
+      "end_frame": 892,
+      "notes": "police, near, day"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:05:41.791Z",
+  "source": "gemini, unconfirmed",
+  "clip": "uk_paisley_fire_engine",
+  "video_file": "uk_paisley_fire_engine.mp4",
+  "split": "tune",
+  "fps": 25.0,
+  "frame_count": 549,
+  "duration_s": 21.96,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.0,
+      "end_s": 6.8,
+      "start_frame": 0,
+      "end_frame": 170,
+      "notes": "fire_truck, near, day"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:02:15.763Z",
+  "source": "gemini, unconfirmed",
+  "clip": "de_ddg_0213",
+  "video_file": "de_ddg_0213.mp4",
+  "split": "tune",
+  "fps": 30.0,
+  "frame_count": 893,
+  "duration_s": 29.766,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.0,
+      "end_s": 3.8,
+      "start_frame": 0,
+      "end_frame": 114,
+      "notes": "ambulance, far, day"
+    },
+    {
+      "kind": "active",
+      "start_s": 9.2,
+      "end_s": 10.9,
+      "start_frame": 276,
+      "end_frame": 327,
+      "notes": "police, near, day"
+    }
+  ]
+}

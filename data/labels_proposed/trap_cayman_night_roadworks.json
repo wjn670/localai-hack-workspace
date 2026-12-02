@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:04:57.367Z",
+  "source": "gemini, unconfirmed",
+  "clip": "trap_cayman_night_roadworks",
+  "video_file": "trap_cayman_night_roadworks.mp4",
+  "split": "tune",
+  "fps": 30.0,
+  "frame_count": 3130,
+  "duration_s": 104.3333,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 8.1,
+      "end_s": 29.2,
+      "start_frame": 243,
+      "end_frame": 876,
+      "notes": "police, near, night"
+    }
+  ]
+}

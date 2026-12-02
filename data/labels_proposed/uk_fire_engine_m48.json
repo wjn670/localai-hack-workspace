@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:05:30.125Z",
+  "source": "gemini, unconfirmed",
+  "clip": "uk_fire_engine_m48",
+  "video_file": "uk_fire_engine_m48.mp4",
+  "split": "tune",
+  "fps": 30.0,
+  "frame_count": 283,
+  "duration_s": 9.4333,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.0,
+      "end_s": 8.1,
+      "start_frame": 0,
+      "end_frame": 243,
+      "notes": "fire_truck, near, day"
+    }
+  ]
+}

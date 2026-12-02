@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:04:18.036Z",
+  "source": "gemini, unconfirmed",
+  "clip": "lowq_de_rtw_autobahn",
+  "video_file": "lowq_de_rtw_autobahn.mp4",
+  "split": "tune",
+  "fps": 14.257,
+  "frame_count": 389,
+  "duration_s": 27.2848,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.0,
+      "end_s": 26.5,
+      "start_frame": 0,
+      "end_frame": 378,
+      "notes": "ambulance, far, day"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:03:39.940Z",
+  "source": "gemini, unconfirmed",
+  "clip": "de_rettungsgasse762_0046",
+  "video_file": "de_rettungsgasse762_0046.mp4",
+  "split": "tune",
+  "fps": 29.97,
+  "frame_count": 927,
+  "duration_s": 30.9309,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "other"
+}

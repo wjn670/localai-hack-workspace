@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:05:53.482Z",
+  "source": "gemini, unconfirmed",
+  "clip": "us_firetruck_far_intersection",
+  "video_file": "us_firetruck_far_intersection.mp4",
+  "split": "tune",
+  "fps": 30.0,
+  "frame_count": 466,
+  "duration_s": 15.5333,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 5.0,
+      "end_s": 10.9,
+      "start_frame": 150,
+      "end_frame": 327,
+      "notes": "fire_truck, far, day"
+    }
+  ]
+}

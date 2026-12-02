@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PULSE — Edge AI Emergency Vehicle Detection</title>
+  <style>
+    :root {
+      --bg: #0a0c10;
+      --surface: #11151d;
+      --surface-2: #171c26;
+      --border: #263042;
+      --border-strong: #3a4963;
+      --text: #f3f6fa;
+      --muted: #8b98ad;
+      --cyan: #22d3ee;
+      --red: #ef4444;
+      --green: #4ade80;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    .deck {
+      width: 100vw; height: 100vh;
+      position: relative;
+    }
+    .slide {
+      position: absolute; inset: 0;
+      padding: 40px 60px 64px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--bg);
+    }
+    .slide.active { display: flex; }
+
+    .top-bar {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 24px;
+      flex-shrink: 0;
+    }
+    .kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--cyan);
+    }
+    .slide-title {
+      font-size: 32px; font-weight: 800; letter-spacing: -0.02em;
+      margin-top: 4px;
+    }
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 6px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+    .badge.cyan { border-color: var(--cyan); color: var(--cyan); }
+    .badge.red { border-color: var(--red); color: #fca5a5; }
+    .badge.green { border-color: var(--green); color: var(--green); }
+    .badge.purple { border-color: var(--purple); color: var(--purple); }
+    .badge.amber { border-color: var(--amber); color: var(--amber); }
+
+    .content {
+      flex: 1;
+      display: flex; flex-direction: column; justify-content: center;
+      min-height: 0;
+    }
+
+    /* Slide 1 Hero */
+    .hero {
+      max-width: 1120px;
+      margin: auto 0;
+    }
+    .hero-brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px; font-weight: 700; letter-spacing: 0.2em;
+      text-transform: uppercase; color: var(--cyan);
+      margin-bottom: 22px;
+      padding-left: 12px;
+      border-left: 3px solid var(--cyan);
+    }
+    .hero h1 {
+      font-size: 60px; line-height: 1.08; font-weight: 800;
+      letter-spacing: -0.03em; margin-bottom: 24px;
+    }
+    .hero h1 span.accent { color: var(--cyan); }
+    .hero h1 span.red { color: var(--red); }
+    .hero-sub {
+      font-size: 22px; line-height: 1.48; color: var(--muted);
+      max-width: 880px; margin-bottom: 36px;
+    }
+    .hero-sub strong { color: var(--text); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    /* Grids & Cards */
+    .grid-2 {
+      display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px;
+      align-items: center; height: 100%; min-height: 0;
+    }
+    .grid-2.equal { grid-template-columns: 1fr 1fr; align-items: stretch; }
+    .grid-3 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 18px 20px;
+    }
+    .card h3 {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--text);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card p, .card li {
+      font-size: 15.5px; line-height: 1.48; color: var(--muted);
+    }
+    .card strong { color: var(--text); }
+    .card ul { padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+
+    .img-frame {
+      width: 100%; height: 100%; max-height: 62vh;
+      display: flex; align-items: center; justify-content: center;
+      background: #06080c; border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .img-frame img {
+      width: 100%; height: 100%; object-fit: contain;
+    }
+
+    .callout-list {
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .callout {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--cyan);
+      padding: 13px 16px;
+    }
+    .callout.red { border-left-color: var(--red); }
+    .callout.green { border-left-color: var(--green); }
+    .callout.amber { border-left-color: var(--amber); }
+    .callout .c-title { font-size: 15.5px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .callout .c-desc { font-size: 14px; color: var(--muted); line-height: 1.42; }
+
+    .hw-row {
+      display: grid; grid-template-columns: 78px 1fr; gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .hw-chip {
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 800; font-size: 13px; letter-spacing: 0.06em;
+      padding: 5px 6px; color: #0a0c10;
+    }
+    .hw-chip.igpu { background: var(--cyan); }
+    .hw-chip.npu { background: var(--purple); }
+    .hw-chip.cpu { background: var(--green); }
+
+    /* Tables */
+    table {
+      width: 100%; border-collapse: collapse; margin-top: 4px;
+      font-size: 14.5px;
+    }
+    th, td {
+      text-align: left; padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    td.num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700; color: var(--cyan); text-align: right;
+    }
+    .trap-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 14.5px;
+    }
+    .trap-ok {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700; font-size: 12px; letter-spacing: 0.08em;
+      color: var(--green);
+      padding: 2px 8px;
+      border: 1px solid var(--green);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.92em; color: var(--text);
+    }
+
+    /* Footer controls */
+    .footer {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 42px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; color: var(--muted);
+      z-index: 20;
+    }
+    .footer-keys { display: flex; gap: 14px; align-items: center; }
+    .key {
+      padding: 1px 6px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      color: var(--text); font-size: 11px;
+    }
+    .progress {
+      position: fixed; left: 0; bottom: 42px; height: 2px;
+      background: var(--cyan); transition: width 0.15s linear; z-index: 25;
+    }
+
+    /* Presenter notes drawer (press N) */
+    .notes-box {
+      position: fixed; left: 28px; right: 28px; bottom: 52px;
+      background: #11151d;
+      border: 1px solid var(--amber);
+      border-left: 4px solid var(--amber);
+      padding: 14px 18px;
+      font-size: 14.5px; line-height: 1.5; color: #f3f6fa;
+      display: none; z-index: 30;
+    }
+    .notes-box.visible { display: block; }
+    .notes-box strong { color: var(--amber); }
+
+    .bottom-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      margin-top: 14px;
+    }
+    .mini-pill {
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 11px 14px; font-size: 14px; color: var(--muted); line-height: 1.4;
+    }
+    .mini-pill strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+
+    <!-- ==================== SLIDE 1: HOOK ==================== -->
+    <section class="slide active" data-notes="HOOK (~20 s): Nie zaczynaj od korpo-gadki. Powiedz wprost: większość zespołów dziś uczy YOLO rozpoznawać karetkę na zdjęciu. Ale zaparkowana karetka bez świateł to NIE alarm — a nieoznakowana policja z kogutem już JEST. Różnica jest w czasie, nie na zdjęciu. Dlatego zrobiliśmy Pulse.">
+      <div class="content">
+        <div class="hero">
+          <div class="hero-brand">PULSE / EDGE AI CHALLENGE</div>
+          <h1>
+            Zaparkowana karetka to nie alarm.<br/>
+            <span class="accent">Puls światła</span> w czasie — <span class="red">tak.</span>
+          </h1>
+          <p class="hero-sub">
+            Detekcja <strong>aktywnych pojazdów uprzywilejowanych</strong> w czasie rzeczywistym,
+            w 100% lokalnie na laptopie Intel Core Ultra.
+            Sieć neuronowa mówi <em>gdzie patrzeć</em> — nasz algorytm czasowy decyduje, <em>czy to alarm</em>.
+          </p>
+          <div class="pill-row">
+            <span class="badge cyan">The Pulse, Not the Picture</span>
+            <span class="badge green">Intel DL Streamer + OpenVINO</span>
+            <span class="badge purple">iGPU + NPU + CPU</span>
+            <span class="badge red">0 bajtów w chmurze</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: LIVE DEMO ==================== -->
+    <section class="slide" data-notes="DEMO (~60–90 s): Najważniejszy moment! Przełącz na wideo / ./run.sh (albo backup MP4). Wskaż palcem: 1) Karetka wchodzi SUSPECT -> CONFIRMED z 2.5 Hz blue/red, 2) Ciasny cyjanowy LIGHTBAR (bonus 15 pkt), 3) Kierunek ruchu approaching/receding, 4) BMW przed nami ma włączone czerwone światła STOP i jest kompletna cisza, 5) Live FPS w rogu.">
+      <div class="top-bar">
+        <div>
+          <div class="kicker">02 / 06 — DEMO</div>
+          <div class="slide-title">Demo na żywo: prawdziwe nagranie z ulicy</div>
+        </div>
+        <span class="badge red">LIVE / BACKUP VIDEO</span>
+      </div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="img-frame">
+            <img src="../pipeline_walkthrough/slide_07_output.png" alt="Final output preview" />
+          </div>
+          <div class="callout-list">
+            <div class="callout red">
+              <div class="c-title">1. Pewność, którą widać na żywo</div>
+              <div class="c-desc"><code>SUSPECT -> CONFIRMED</code> z paskiem pewności, częstotliwością (<code>2.5 Hz</code>) i wykresem pulsu w lewym dolnym rogu.</div>
+            </div>
+            <div class="callout">
+              <div class="c-title">2. Ciasny <code>lightbar_box_2d</code> (bonus)</div>
+              <div class="c-desc">Cyjanowa ramka obejmuje samą belkę świetlną (~9% wysokości auta) — wyznaczona z pulsujących pikseli, bez osobnego detektora.</div>
+            </div>
+            <div class="callout green">
+              <div class="c-title">3. Detekcja -> decyzja dla skrzyżowania</div>
+              <div class="c-desc"><code>approaching</code> (zielona fala) / <code>stationary</code> (ostrzeż kierowców) / <code>receding</code> (wróć do normy).</div>
+            </div>
+            <div class="callout amber">
+              <div class="c-title">4. BMW przed nami ze światłami STOP</div>
+              <div class="c-desc">Włączone czerwone światła stopu i <strong>zero fałszywego alarmu</strong>. W rogu leci live FPS + kontrakt JSONL.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: HOW IT WORKS (PULSE) ==================== -->
+    <section class="slide" data-notes="POD MASKĄ (~30 s): Pokaż prawy dolny wykres! Powiedz: YOLO11n 960px INT8 tylko znajduje pojazdy. Dla każdego auta wycinamy dach w siatce 24x12 i obserwujemy 1.2 s w prawdziwym czasie. Zobaczcie wykres: niebieski kogut spada o 90% między błyskami w rytmie 2.5 Hz, a stałe czerwone światło nie spada — dlatego światła stopu i migotanie LED PWM nie przechodzą.">
+      <div class="top-bar">
+        <div>
+          <div class="kicker">03 / 06 — INNOWACJA</div>
+          <div class="slide-title">Pod maską: analiza pulsu światła w czasie</div>
+        </div>
+        <span class="badge cyan">SIATKA 24x12 / OKNO 1.2 S</span>
+      </div>
+      <div class="content">
+        <div class="img-frame" style="max-height: 56vh;">
+          <img src="../pipeline_walkthrough/slide_04_flash.png" alt="Flash analysis 24x12 and pulse curve" />
+        </div>
+        <div class="bottom-strip">
+          <div class="mini-pill"><strong>YOLO11n 960 px INT8</strong> mówi tylko <em>gdzie są auta</em> (2x więcej dalekich pojazdów niż 640 px).</div>
+          <div class="mini-pill"><strong>Fizyka sygnału:</strong> wymagamy <code>1.8-13 Hz</code> i wygaszenia <code>>= 70%</code> (kierunkowskaz to ~1.3 Hz, stop nie gaśnie).</div>
+          <div class="mini-pill"><strong>Uniwersalne:</strong> prawdziwe timestampy (15-60 FPS), obsługa PL/EU (niebieski) i US (czerwony/biały/niebieski).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: FUSION + INTEL HARDWARE ==================== -->
+    <section class="slide" data-notes="FUZJA I SPRZĘT (~30 s): Lewa strona: gdy auto miga, drobna siatka 96x48 znajduje same rdzenie lamp (lightbar), a EvidenceCounter wymaga 0.3s ciągłego dowodu i filtruje odbicia w szybie. Prawa strona: wykorzystujemy cały układ Intel Core Ultra przez DL Streamer + OpenVINO — iGPU do YOLO i H.264, NPU do oceny wyglądu EV (ev_v6 lub zero-shot OpenCLIP), CPU do naszego pulsu.">
+      <div class="top-bar">
+        <div>
+          <div class="kicker">04 / 06 — ARCHITEKTURA &amp; INTEL CORE ULTRA</div>
+          <div class="slide-title">Fuzja, ciasny lightbar i podział iGPU / NPU / CPU</div>
+        </div>
+        <span class="badge green">DL STREAMER + OPENVINO</span>
+      </div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="img-frame">
+            <img src="../pipeline_walkthrough/slide_06_fusion.png" alt="Fusion, state machine, lightbar cores, motion" />
+          </div>
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="card">
+              <h3>Heterogeniczny pipeline (Intel Core Ultra)</h3>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div class="hw-row">
+                  <div class="hw-chip igpu">iGPU</div>
+                  <div style="font-size:14px; color:var(--muted);">Dekodowanie + <strong>YOLO11n 960px INT8</strong> (<code>gvadetect</code>) + kodowanie H.264</div>
+                </div>
+                <div class="hw-row">
+                  <div class="hw-chip npu">NPU</div>
+                  <div style="font-size:14px; color:var(--muted);">Wygląd EV (<strong>ev_v6</strong> lub zero-shot <strong>OpenCLIP</strong>) — obniża próg <code>0.75 -> 0.50</code>, nie blokuje nieoznakowanej policji</div>
+                </div>
+                <div class="hw-row">
+                  <div class="hw-chip cpu">CPU</div>
+                  <div style="font-size:14px; color:var(--muted);">Tracking + <strong>analiza pulsu NumPy</strong> + filtry pułapek + ruch (<code>gvapython</code>)</div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Kierunek ruchu -> akcja skrzyżowania</h3>
+              <ul>
+                <li><strong>approaching (&gt; +15%/s):</strong> włącz zieloną falę na skrzyżowaniu</li>
+                <li><strong>stationary:</strong> wypadek na poboczu — ostrzeż, nie blokuj miasta</li>
+                <li><strong>receding (&lt; -15%/s):</strong> karetka minęła — wróć do normy</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: TRAPS & HONEST NUMBERS ==================== -->
+    <section class="slide" data-notes="PUŁAPKI I LICZBY (~45 s): To jury uwielbia! Powiedz: nie zgadywaliśmy. Zebraliśmy realne nagrania z 7+ krajów, ręcznie oceniliśmy >1200 alertów na zbiorze tune, odkryliśmy że większość błędów to odbicia w szybie (zrobiliśmy na to filtr) i bezlitośnie wywaliliśmy rzeczy psujące wynik (stabilizacja, lock). Wszystkie liczby po prawej pochodzą wyłącznie z zablokowanego zbioru test, którego algorytm nigdy nie widział.">
+      <div class="top-bar">
+        <div>
+          <div class="kicker">05 / 06 — JAKOŚĆ &amp; BENCHMARK</div>
+          <div class="slide-title">„Próbowaliśmy go zepsuć” — pułapki i wyniki</div>
+        </div>
+        <span class="badge amber">ZABLOKOWANY ZBIÓR TEST</span>
+      </div>
+      <div class="content">
+        <div class="grid-2 equal">
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+            <div>
+              <h3>Galeria pułapek (odporność na fałszywe alarmy)</h3>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div class="trap-row"><span>Kierunkowskazy / awaryjne / pług (amber, ~1.3 Hz)</span><span class="trap-ok">CISZA</span></div>
+                <div class="trap-row"><span>Światła STOP / sygnalizacja / LED PWM</span><span class="trap-ok">CISZA</span></div>
+                <div class="trap-row"><span>Odbicia kogutów w naszej przedniej szybie</span><span class="trap-ok">CISZA</span></div>
+                <div class="trap-row"><span>Karetka z wyłączonymi światłami / billboardy</span><span class="trap-ok">CISZA</span></div>
+              </div>
+            </div>
+            <div style="padding-top:12px; border-top:1px solid var(--border); font-size:14px; color:var(--muted); line-height:1.5;">
+              <strong style="color:var(--text);">Inżynieria oparta na pomiarach:</strong> ręcznie oceniliśmy <strong>&gt;1 200 alertów</strong> na <code>tune</code> (7+ krajów). Wyrzuciliśmy pomysły, które w testach A/B psuły wynik (stabilizacja wycinka, vehicle lock, boxy z <code>ev_v6</code> w nocy).
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="card" style="flex:1;">
+              <h3>Metryki na zablokowanym zbiorze test (- klipów)</h3>
+              <table>
+                <thead><tr><th>Metryka</th><th style="text-align:right;">Wynik</th></tr></thead>
+                <tbody>
+                  <tr><td>F1 (wykrycie aktywnego EV)</td><td class="num">-</td></tr>
+                  <tr><td>FPR (fałszywe alarmy na pułapkach)</td><td class="num">-</td></tr>
+                  <tr><td>TTAL (czas od 1. błysku do alarmu)</td><td class="num">- s</td></tr>
+                  <tr><td>Lightbar box (wysokość vs pojazd)</td><td class="num">~9% (rdzenie)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card" style="flex:1;">
+              <h3>Wydajność na Intel Core Ultra (DL Streamer)</h3>
+              <table>
+                <thead><tr><th>Konfiguracja urządzeń</th><th style="text-align:right;">FPS</th><th style="text-align:right;">Real-time</th></tr></thead>
+                <tbody>
+                  <tr><td>CPU only</td><td class="num">- FPS</td><td class="num">-x</td></tr>
+                  <tr><td>iGPU (YOLO11n INT8 + VA-API)</td><td class="num">- FPS</td><td class="num">-x</td></tr>
+                  <tr><td>NPU</td><td class="num">- FPS</td><td class="num">-x</td></tr>
+                  <tr><td><strong>Pełny pipeline (iGPU + NPU + CPU)</strong></td><td class="num">- FPS</td><td class="num">-x</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: CLOSING ==================== -->
+    <section class="slide" data-notes="DOMKNIĘCIE (~15 s): Krótko i pewnie: Zwykła kamera na skrzyżowaniu, 0 bajtów w chmurze, pełna prywatność i działanie offline — wszystko lokalnie na Intel Core Ultra. Dziękujemy, chętnie odpowiemy na pytania! (Slajdy 7–9 poniżej to backup na Q&A).">
+      <div class="content">
+        <div class="hero">
+          <div class="hero-brand">06 / 06 — WIZJA</div>
+          <h1>
+            Każde skrzyżowanie.<br/>
+            <span class="accent">Zero chmury.</span> Zero opóźnień.
+          </h1>
+          <div class="grid-3" style="margin: 30px 0 34px;">
+            <div class="card">
+              <h3>01 / Prywatność z projektu</h3>
+              <p>Wideo z ulicy nigdy nie opuszcza urządzenia — zero przesyłania twarzy i tablic rejestracyjnych.</p>
+            </div>
+            <div class="card">
+              <h3>02 / Brak kosztów chmury</h3>
+              <p>Kamera działa 24/7 na istniejącym sprzęcie brzegowym — zero opłat za strumień i GPU w chmurze.</p>
+            </div>
+            <div class="card">
+              <h3>03 / Działa offline</h3>
+              <p>Awaria internetu nie zatrzymuje karetki na czerwonym świetle. Gotowe na rozbudowę o audio / V2X.</p>
+            </div>
+          </div>
+          <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:22px; font-weight:700; color:var(--cyan); letter-spacing:0.04em;">
+            DZIĘKUJEMY — PYTANIA?
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Q&A BACKUP SLIDES (7–9) ==================== -->
+    <section class="slide" data-notes="Q&A BACKUP 1 — Gdy zapytają o detektor: YOLO11n 960px INT8 (gotowy COCO, skwantyzowany do INT8), działa na iGPU co 2. klatkę w spoczynku i co 1. po wykryciu podejrzenia.">
+      <div class="top-bar">
+        <div>
+          <div class="kicker">Q&amp;A BACKUP 01 — KROK 1</div>
+          <div class="slide-title">Detekcja pojazdów: YOLO11n 960 px INT8 (iGPU)</div>
+        </div>
+        <span class="badge cyan">BACKUP Q&amp;A</span>
+      </div>
+      <div class="content">
+        <div class="img-frame" style="max-height:68vh;">
+          <img src="../pipeline_walkthrough/slide_02_detect.png" alt="Step 1 detection" />
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Q&A BACKUP 2 — Gdy zapytają o tracking / zasłonięcie pojazdu: IouTracker (IoU + odległość środków), wygładzanie 0.6 i pamięć 1.0 s gdy błysk oślepi detektor.">
+      <div class="top-bar">
+        <div>
+          <div class="kicker">Q&amp;A BACKUP 02 — KROK 2</div>
+          <div class="slide-title">Śledzenie w czasie: IouTracker (CPU)</div>
+        </div>
+        <span class="badge cyan">BACKUP Q&amp;A</span>
+      </div>
+      <div class="content">
+        <div class="img-frame" style="max-height:68vh;">
+          <img src="../pipeline_walkthrough/slide_03_track.png" alt="Step 2 tracking" />
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Q&A BACKUP 3 — Gdy zapytają o nieoznakowaną policję / NPU / modele: ev_v6 (fine-tuned na Roboflow) lub opcjonalny zero-shot OpenCLIP ViT-B/32 (LAION-2B). Obniża próg z 0.75 do 0.50 dla rozpoznanych EV, ale nie blokuje nieoznakowanej policji.">
+      <div class="top-bar">
+        <div>
+          <div class="kicker">Q&amp;A BACKUP 03 — KROK 4</div>
+          <div class="slide-title">Rozpoznanie typu pojazdu na NPU (ev_v6 / OpenCLIP)</div>
+        </div>
+        <span class="badge purple">BACKUP Q&amp;A</span>
+      </div>
+      <div class="content">
+        <div class="img-frame" style="max-height:68vh;">
+          <img src="../pipeline_walkthrough/slide_05_npu_type.png" alt="Step 4 NPU type" />
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="notes-box" id="notesBox"></div>
+  <div class="progress" id="progress"></div>
+  <div class="footer">
+    <div><strong>PULSE</strong> / EDGE AI EMERGENCY VEHICLE DETECTION</div>
+    <div class="footer-keys">
+      <span><span class="key">&lt;-</span> <span class="key">-&gt;</span> SLAJDY</span>
+      <span><span class="key">N</span> NOTATKI</span>
+      <span><span class="key">F</span> FULLSCREEN</span>
+      <span id="counter" style="color:var(--text); font-weight:700; margin-left:8px;">01 / 06</span>
+    </div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const counter = document.getElementById('counter');
+    const progress = document.getElementById('progress');
+    const notesBox = document.getElementById('notesBox');
+    let idx = 0;
+    const MAIN_COUNT = 6;
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      const label = idx < MAIN_COUNT
+        ? `${pad(idx + 1)} / ${pad(MAIN_COUNT)}`
+        : `QA ${pad(idx - MAIN_COUNT + 1)} / ${pad(slides.length - MAIN_COUNT)}`;
+      counter.textContent = label;
+      progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
+      const note = slides[idx].dataset.notes || '';
+      notesBox.innerHTML = `<strong>NOTATKA MÓWCY:</strong> ${note}`;
+    }
+
+    function next() { if (idx < slides.length - 1) { idx++; render(); } }
+    function prev() { if (idx > 0) { idx--; render(); } }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+      else if (e.key.toLowerCase() === 'n') { notesBox.classList.toggle('visible'); }
+      else if (e.key.toLowerCase() === 'f') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      }
+      else if (e.key === 'Home') { idx = 0; render(); }
+      else if (e.key === 'End') { idx = MAIN_COUNT - 1; render(); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

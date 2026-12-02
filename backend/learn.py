@@ -13,6 +13,9 @@ lamp model good enough yet?
    Replays show about twice the alerts of a full run, so compare variants, not absolute numbers.
 2. Lamp model (ai/tools/lamp_look.py): how well a model trained on the marks tells real beacons
    from false ones (AUC, 0.5 = guessing). From READY_AUC on it is worth adding to the pipeline.
+   Run three ways: lamps cut from the video; lamp stacks of C's dataset (datasets/ev_dashcam_v1/,
+   from Nextcloud /datasets/, skipped when not unpacked); and the same plus the teacher's labels
+   of unmarked tracks at TEACHER_WEIGHT. All are judged only on C's and D's marks.
 Report: outputs/learn/report.txt.
 """
 from __future__ import annotations
@@ -33,7 +36,7 @@ from ai.tools.truth_score import same_vehicle  # noqa: E402
 from backend.check_marks import check, marks  # noqa: E402
 
 OUT = ROOT / "outputs" / "learn"
-MAX_DELAY_S, READY_AUC = 0.6, 0.8
+MAX_DELAY_S, READY_AUC, TEACHER_WEIGHT = 0.6, 0.8, 0.5
 COUNTER = "fusion.evidence_counter=true"
 VARIANTS = {  # name: overrides on top of config/default.yaml (section.key=value, comma separated)
     "today": "",
@@ -91,9 +94,10 @@ def settings(names: list, clips: Path) -> list:
     return rows
 
 
-def lamp_auc() -> str:
+def lamp_auc(extra: list = ()) -> tuple:
+    """(real vehicles, AUC) from one lamp_look.py run; extra = more arguments for it."""
     result = subprocess.run([sys.executable, str(ROOT / "ai" / "tools" / "lamp_look.py"), "--clips",
-                             str(ROOT / "data" / "clips")], cwd=ROOT, capture_output=True, text=True)
+                             str(ROOT / "data" / "clips")] + list(extra), cwd=ROOT, capture_output=True, text=True)
     found = re.search(r"real: (\d+) vehicles.*AUC ([\d.]+)", result.stdout)
     return found.groups() if found else None
 
@@ -140,11 +144,19 @@ def main() -> int:
             "caught -5 points at most, delay <= %.1f s)" % MAX_DELAY_S)
 
     say("\nlamp model ...")
-    auc = lamp_auc()
-    if auc:
+    runs = [("from video", [])]
+    if (ROOT / "datasets" / "ev_dashcam_v1" / "lamps").is_dir():
+        runs += [("C's stacks", ["--stacks"]), ("C's stacks + teacher", ["--stacks", "--teacher", str(TEACHER_WEIGHT)])]
+    else:
+        say("C's dataset not unpacked in datasets/ev_dashcam_v1/ (Nextcloud /datasets/ev_dashcam_v1_lamps*): skipped")
+    for title, extra in runs:
+        auc = lamp_auc(extra)
+        if not auc:
+            say("lamp model %-22s no result" % title)
+            continue
         real, value = int(auc[0]), float(auc[1])
-        say("lamp model: AUC %.2f on %d real vehicles (0.5 = guessing): %s" % (
-            value, real, "good enough to try in the pipeline" if value >= READY_AUC
+        say("lamp model %-22s AUC %.2f on %d real vehicles (0.5 = guessing): %s" % (
+            title, value, real, "good enough to try in the pipeline" if value >= READY_AUC
             else "not yet, needs more marked real emergency vehicles"))
     (OUT / "report.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\nreport: outputs/learn/report.txt")

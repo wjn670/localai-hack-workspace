@@ -100,6 +100,10 @@ fusion:
   max_tracks: 12          # analyse at most this many vehicles per frame (largest first)
   max_box_width: 0.85     # never alert on a box wider than this share of the frame: it is the
                           # dashcam's own bonnet (review marks: no real vehicle lost; 9 = off)
+  max_lamp_rel_y: 0.4     # a vehicle standing still (still_s) whose flashing lamps sit this low in its box: headlights / reflections
+  still_s: 2.0            # ...standing still = its box moved less than still_move box widths in this long
+  still_move: 0.15
+  amber_after_beacon_s: 2.0 # amber lamps on a vehicle that flashed red/blue like a beacon this recently are part of it
   max_lamp_y: 0.8         # never alert on a lightbar whose centre sits below this share of the frame
                           # height: roof lamps sit near the horizon, the bonnet and its reflections low (9 = off)
   max_untyped_box_area: 0.3 # never alert on a box bigger than this share of the frame that the

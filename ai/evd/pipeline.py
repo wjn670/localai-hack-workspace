@@ -25,7 +25,7 @@ from .lock import LockManager
 from .looks import LooksModel
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
-from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
+from .types import ACTIVE_STATES, CONFIRMED, HOLD, NONE, Detection, FrameResult, VehicleResult
 from .windscreen import LampAnchor
 
 
@@ -42,6 +42,9 @@ class _TrackState:
         self.look: Optional[float] = None  # does it look like an emergency vehicle (looks.py), smoothed
         self.look_sure = False  # CLIP was once sure: stays an emergency vehicle
         self.look_t = -1e9
+        self.lamp_rel_y: Deque[float] = deque(maxlen=45)  # height of the flashing lamps in the box (0 = top)
+        self.beacon_t = -1e9  # last time red/blue lamps flashed like a beacon (confirmed)
+        self.boxes: Deque[Tuple[float, float, float, float]] = deque()  # (t, centre x, centre y, width)
 
 
 def _family(label: str) -> str:
@@ -259,8 +262,9 @@ class Pipeline:
                 st = self._states.setdefault(tr.id, _TrackState(cfg))
                 # CLIP is sure it is an ambulance / fire truck / police car: its amber lamps are part of
                 # the beacon, not a turn signal (ambulances flash red + amber).
-                st.flash.trust_amber = self.looks is not None and st.look is not None \
-                    and st.look >= cfg["looks"].get("amber_ok_score", 0.6)
+                st.flash.trust_amber = (self.looks is not None and st.look is not None
+                                        and st.look >= cfg["looks"].get("amber_ok_score", 0.6)) \
+                    or t - st.beacon_t <= cfg["fusion"].get("amber_after_beacon_s", 2.0)
                 flash = st.flash.update(frame_bgr, tr.box, t, brightness)
                 st.last = flash
                 if type_dets is not None:
@@ -312,6 +316,29 @@ class Pipeline:
             if reported and blocked:
                 reported = False
                 vehicle.reason = "flashes, but looks like an ordinary vehicle (%.2f)" % vehicle.type_score
+            st = self._states.get(tr.id)
+            if st is not None:
+                bx1, by1, bx2, by2 = tr.box
+                st.boxes.append((t, (bx1 + bx2) / 2, (by1 + by2) / 2, bx2 - bx1))
+                while st.boxes and t - st.boxes[0][0] > fc.get("still_s", 2.0):
+                    st.boxes.popleft()
+            if st is not None and vehicle.colors and "rel_y" in vehicle.lf:
+                st.lamp_rel_y.append(float(vehicle.lf["rel_y"]))
+                if vehicle.state == CONFIRMED:
+                    st.beacon_t = t
+            if reported and st is not None and len(st.lamp_rel_y) >= 8:
+                # Lamps that keep sitting at headlight height are headlights or reflections in them,
+                # not a beacon on the roof (beacons: median ~0.15 of the box height from the top).
+                low = sorted(st.lamp_rel_y)[len(st.lamp_rel_y) // 2]
+                _, cx0, cy0, w0 = st.boxes[0]
+                _, cx1, cy1, w1 = st.boxes[-1]
+                still = st.boxes[-1][0] - st.boxes[0][0] >= 0.8 * fc.get("still_s", 2.0) and \
+                    max(abs(cx1 - cx0), abs(cy1 - cy0), abs(w1 - w0)) <= fc.get("still_move", 0.15) * max(w1, 1.0)
+                st.headlights = getattr(st, "headlights", False) or (low >= fc.get("max_lamp_rel_y", 9) and still)
+                if st.headlights:
+                    reported = False
+                    vehicle.reason = "standing still, flashing lamps at headlight height (%.2f of the box): headlights or reflections" % low
+                    vetoed.add(tr.id)
             if reported:
                 why_not = self._not_a_vehicle_ahead(vehicle, follow, width, height)
                 if why_not:

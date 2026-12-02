@@ -5,8 +5,8 @@
 #   bash backend/dlstreamer/watch.sh <video.mp4>     # one video, default switches, no window
 #
 # A window lists data/clips/ (or another video from disk), then switches for what is drawn and
-# what runs: SUSPECT boxes, grey boxes on ordinary vehicles, lightbar box, CLIP check. The vehicle lock
-# is always on (config/default.yaml), as in every run.
+# what runs: SUSPECT boxes, grey boxes on ordinary vehicles, lightbar box, CLIP check, vehicle lock
+# (all on but the grey boxes, as the jury sees it). Same windows as demo.sh, which also shows it live.
 # The video goes through ./run.sh (DL Streamer, as the jury runs it) and plays when ready;
 # close the player to pick the next one. Cancel stops. Without zenity: questions in the terminal.
 # Output: outputs/watch/<clip>/<clip>.mp4 (+ .jsonl, .debug.jsonl).
@@ -15,60 +15,18 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 mkdir -p data/clips outputs/watch
-OTHER="(another video from this computer...)"
-has_window() { command -v zenity > /dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }
+source backend/dlstreamer/choose.sh  # pick_video, pick_switches, apply_switches (shared with demo.sh)
 
 # The CLIP check needs its model (ai/models/clip_vitb32/); without it the runs go on without CLIP.
 python3 backend/dlstreamer/fetch_clip_model.py > /dev/null 2>&1 \
   || echo "note: no CLIP model in ai/models/clip_vitb32/, the CLIP switch does nothing"
 
-pick_video() {
-  local clips
-  mapfile -t clips < <(ls data/clips/*.mp4 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.mp4$//' | sort)
-  if has_window; then
-    local choice
-    choice="$(zenity --list --title="Which video?" --width=520 --height=600 --column="video" \
-      "${clips[@]}" "$OTHER" 2>/dev/null)" || return 1
-    if [ "$choice" = "$OTHER" ]; then
-      zenity --file-selection --title="Video" --file-filter="*.mp4 *.mkv *.mov *.avi" 2>/dev/null || return 1
-    else
-      echo "$ROOT/data/clips/$choice.mp4"
-    fi
-  else
-    local i=1 ans
-    for c in "${clips[@]}"; do echo "  $i) $c" >&2; i=$((i + 1)); done
-    read -r -p "number or path to a video (empty = stop): " ans
-    [ -n "$ans" ] || return 1
-    if [[ "$ans" =~ ^[0-9]+$ ]]; then echo "$ROOT/data/clips/${clips[$((ans - 1))]}.mp4"; else realpath "$ans"; fi
-  fi
-}
-
-# Switches as words; defaults = what the jury sees.
-DEFAULTS="suspect lightbar clip"
-pick_switches() {
-  if has_window; then
-    zenity --list --checklist --title="What to show" --width=560 --height=330 --separator=" " \
-      --column="on" --column="switch" --column="what it does" \
-      TRUE suspect "amber SUSPECT box on the strongest vehicle not alerted yet" \
-      FALSE idle "thin grey boxes on every ordinary vehicle (debug)" \
-      TRUE lightbar "cyan LIGHTBAR box and the light-pulse graph" \
-      TRUE clip "CLIP check: vehicles that look ordinary never alert" 2>/dev/null || echo "$DEFAULTS"
-  else
-    local ans
-    read -r -p "switches [$DEFAULTS] (+ idle; empty = default): " ans
-    echo "${ans:-$DEFAULTS}"
-  fi
-}
-
 run_one() {
   local video="$1" on=" $2 "
-  local clip out settings
+  local clip out
   clip="$(basename "${video%.*}")"
   out="outputs/watch/$clip"
-  settings="outputs/watch/settings.yaml"
-  yes_no() { [[ "$on" == *" $1 "* ]] && echo "$2" || echo "$3"; }
-  printf 'looks:\n  enabled: %s\nlock:\n  enabled: true\n' "$(yes_no clip true false)" > "$settings"
-  export EVD_OVERLAY="suspect=$(yes_no suspect 1 0),idle=$(yes_no idle 1 0),lightbar=$(yes_no lightbar 1 0)"
+  apply_switches "$2" "outputs/watch/settings.yaml"
   echo "=== $clip  [$2] ==="
   # Same video, switches and code as last time: play the saved result, no new run.
   local key="$(git rev-parse --short HEAD) $2 $(stat -c %s "$video")"
@@ -77,7 +35,7 @@ run_one() {
   else
     mkdir -p "$out"
     rm -f "$out/$clip.mp4" "$out/$clip.debug.jsonl" "$out/key"
-    EVD_CONFIG="$settings" ./run.sh "$video" "$out" > "$out.log" 2>&1 &
+    ./run.sh "$video" "$out" > "$out.log" 2>&1 &
     local pid=$!
     while kill -0 "$pid" 2>/dev/null; do  # progress: frames written so far
       printf "
@@ -114,7 +72,7 @@ EOF
 }
 
 if [ $# -ge 1 ]; then
-  run_one "$(realpath "$1")" "$DEFAULTS"
+  run_one "$(realpath "$1")" "$DEFAULT_SWITCHES"
   exit 0
 fi
 while video="$(pick_video)"; do

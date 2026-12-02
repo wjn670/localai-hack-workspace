@@ -25,6 +25,7 @@ from ai.evd.config import load_config
 from ai.evd.detector import load_type_detector, nms
 from ai.evd.pipeline import Pipeline
 from ai.evd.types import Detection, FrameResult
+from backend.app.live import LiveView
 from backend.app.output import ResultWriters
 from backend.app.overlay import Overlay
 
@@ -88,6 +89,8 @@ class GvaDetector:
 class EvdBridge:
     def __init__(self, out_dir: str = "outputs", clip: str = "clip", config: str = None,
                  detector_device: str = "GPU", draw: bool = True):
+        # First, so the browser page is up while the models still load (EVD_LIVE=1, backend/app/live.py).
+        self.live = LiveView.from_env(clip) if draw else None
         self.cfg = load_config(config or os.environ.get("EVD_CONFIG") or None)  # EVD_CONFIG: extra settings file
         self.detector = GvaDetector(self.cfg, detector_device)
         # The optional emergency-vehicle model runs like in run_dev (OpenVINO on the frame); None if missing.
@@ -141,6 +144,8 @@ class EvdBridge:
                         info = frame.video_info()
                         self.overlay.video_fps = info.fps_n / info.fps_d if info.fps_d else 0.0
                     self.overlay.draw(mat, result)
+                    if self.live is not None:
+                        self.live.push(mat)
         except Exception:
             self._report_error()
         if result is None:  # the frame could not even be mapped: keep one JSON line per frame

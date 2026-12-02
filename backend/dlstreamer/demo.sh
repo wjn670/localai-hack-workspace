@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # Intel laptop: the demo, run exactly as the jury will run it (./run.sh: DL Streamer, YOLO on the iGPU,
-# CLIP on the NPU, flash analysis on the CPU).
+# CLIP on the NPU, flash analysis on the CPU), shown LIVE.
 #
-#   bash backend/dlstreamer/demo.sh                           # pick ANY video from this computer (window or
-#                                                             #   terminal), then show it as below
-#   bash backend/dlstreamer/demo.sh [clip|video.mp4]          # show one video: the annotated frames appear in a
-#                                                             #   window LIVE while it is processed, then the summary
+#   bash backend/dlstreamer/demo.sh                           # like watch.sh: pick a video (data/clips/ or any
+#                                                             #   file on this computer) and the switches (SUSPECT,
+#                                                             #   LIGHTBAR, CLIP, lock: all on; idle boxes: off),
+#                                                             #   watch it live, again and again until Cancel
+#   bash backend/dlstreamer/demo.sh [clip|video.mp4]          # one video with the default switches, live
 #   bash backend/dlstreamer/demo.sh --bench [clip|video.mp4]  # + the same video with YOLO on CPU, GPU and NPU,
 #                                                             #   and without CLIP: FPS per device
 #   bash backend/dlstreamer/demo.sh --record [clip ...]       # backup videos for the stage, every clip in
 #                                                             #   data/demo_clips.txt (or the ones given), each
 #                                                             #   checked against its label
 #
-# A clip name means data/clips/<name>.mp4 (fetched from the team share if missing); default = the first
-# clip in data/demo_clips.txt. Outputs: outputs/demo/<logic>/ (show, bench) and outputs/demo/backup/.
-# No waiting on stage: the live window shows each frame as soon as it is done (EVD_LIVE=0: off, the
-# video plays after the run as before), and compiled models stay in outputs/ov_cache/, so only the
-# very first run on this laptop compiles them: do one run before the stage.
-# EVD_NO_OPEN=1 never opens a window or player (e.g. over ssh). Summaries: backend/dlstreamer/demo_report.py.
+# Live: the browser opens http://127.0.0.1:8090/ and shows every annotated frame as soon as it is
+# processed (backend/app/live.py), so nobody waits for the end; F = full screen. The tab stays open
+# and picks up the next video by itself. EVD_LIVE=0: no live view, the video plays after the run.
+# Compiled models stay in outputs/ov_cache/: only the very first run on this laptop compiles them,
+# so do one run before the stage. A clip name means data/clips/<name>.mp4 (fetched from the team share
+# if missing). Outputs: outputs/demo/<logic>/ (show, bench) and outputs/demo/backup/.
+# EVD_NO_OPEN=1 never opens a window, browser or player (e.g. over ssh). Summaries: demo_report.py.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -26,7 +28,7 @@ MODE=show
 case "${1:-}" in
   --bench) MODE=bench; shift ;;
   --record) MODE=record; shift ;;
-  -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
 esac
 LOGIC="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
 REPORT=backend/dlstreamer/demo_report.py
@@ -52,19 +54,25 @@ video_of() {  # video_of <clip name or path>: prints the video's path, fetching 
 }
 
 has_screen() { [ "${EVD_NO_OPEN:-0}" != 1 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }
+source backend/dlstreamer/choose.sh  # pick_video, pick_switches, apply_switches (shared with watch.sh)
 
-pick_video() {  # pick_video: any video from this computer; prints its path (empty = the default demo clip)
-  local default ans
-  default="$(demo_clips | head -n 1)"
-  if has_screen && command -v zenity > /dev/null; then
-    zenity --file-selection --title="Video for the demo (Cancel = $default)" \
-      --filename="$HOME/" --file-filter="video | *.mp4 *.MP4 *.mkv *.mov *.MOV *.avi *.webm" 2>/dev/null
-    return 0
-  fi
-  echo "Which video? A path to any video file (drag it into this terminal), or Enter for $default." >&2
-  read -r -p "video: " ans
-  ans="${ans%\'}"; ans="${ans#\'}"; ans="${ans%\"}"; ans="${ans#\"}"  # a dragged file comes in quotes
-  echo "$ans"
+LIVE_URL="http://127.0.0.1:${EVD_LIVE_PORT:-8090}/"
+watching() {  # how many browser tabs watch the live page (fails while the run does not serve it yet)
+  python3 -c "import json,sys,urllib.request
+print(json.load(urllib.request.urlopen(sys.argv[1] + 'status', timeout=1))['watching'])" "$LIVE_URL" 2>/dev/null
+}
+open_live() {  # open_live <run pid>: the browser on the live page once the run serves it, unless a tab
+  local pid="$1" i n  # from the previous video already reconnected by itself
+  for i in $(seq 1 600); do
+    kill -0 "$pid" 2>/dev/null || return
+    if watching > /dev/null; then
+      sleep 2.5  # an open tab polls every second
+      n="$(watching)"
+      [ "${n:-0}" -gt 0 ] || xdg-open "$LIVE_URL" > /dev/null 2>&1
+      return
+    fi
+    sleep 0.5
+  done
 }
 
 play() {  # play <video>: a player that waits until it is closed, if there is a screen
@@ -82,6 +90,10 @@ jury_run() {  # jury_run <video> <out dir>: ./run.sh with a frame counter; outpu
   rm -f "$out/$clip.mp4" "$out/$clip.jsonl" "$out/$clip.debug.jsonl"
   EVD_LIVE="$LIVE" ./run.sh "$video" "$out" > "$out/$clip.log" 2>&1 &
   pid=$!
+  if [ "$LIVE" = 1 ]; then
+    echo "   live: $LIVE_URL (F in the browser = full screen)"
+    open_live "$pid" &
+  fi
   while kill -0 "$pid" 2>/dev/null; do
     printf "\r   working... %s frames" "$( { wc -l < "$out/$clip.debug.jsonl"; } 2>/dev/null || echo 0)"
     sleep 1
@@ -96,7 +108,7 @@ jury_run() {  # jury_run <video> <out dir>: ./run.sh with a frame counter; outpu
 python3 backend/dlstreamer/fetch_clip_model.py > /dev/null 2>&1 \
   || echo "WARNING: no CLIP model in ai/models/clip_vitb32/: runs are WITHOUT the CLIP check"
 echo "logic $LOGIC ($(git rev-parse --abbrev-ref HEAD 2>/dev/null))"
-# Live window while processing: on when there is a screen (EVD_LIVE=0 switches it off).
+# Live view while processing: on when there is a screen (EVD_LIVE=0 switches it off).
 LIVE=0
 has_screen && [ "$MODE" != record ] && LIVE="${EVD_LIVE:-1}"
 [ -n "$(ls -A outputs/ov_cache 2>/dev/null)" ] \
@@ -104,6 +116,7 @@ has_screen && [ "$MODE" != record ] && LIVE="${EVD_LIVE:-1}"
 
 if [ "$MODE" = record ]; then
   OUT="outputs/demo/backup"
+  apply_switches "$DEFAULT_SWITCHES" "outputs/demo/settings.yaml"
   mapfile -t CLIPS < <( [ $# -gt 0 ] && printf '%s\n' "$@" || demo_clips )
   echo "recording ${#CLIPS[@]} videos into $OUT/"
   for clip in "${CLIPS[@]}"; do
@@ -116,14 +129,29 @@ if [ "$MODE" = record ]; then
   exit
 fi
 
-CHOICE="${1:-}"
-[ -n "$CHOICE" ] || CHOICE="$(pick_video)"
-VIDEO="$(video_of "${CHOICE:-$(demo_clips | head -n 1)}")" || exit 1
-CLIP="$(basename "${VIDEO%.*}")"
-OUT="outputs/demo/$LOGIC"
-echo "=== $CLIP: jury run (./run.sh) ==="
-jury_run "$VIDEO" "$OUT/jury" || exit 1
-python3 "$REPORT" summary "$OUT/jury" "$CLIP"
+show() {  # show <video> <switches>: the jury's run, live, then its summary
+  local video="$1"
+  CLIP="$(basename "${video%.*}")"
+  OUT="outputs/demo/$LOGIC"
+  apply_switches "$2" "outputs/demo/settings.yaml"
+  echo "=== $CLIP  [$2] ==="
+  jury_run "$video" "$OUT/jury" || return 1
+  python3 "$REPORT" summary "$OUT/jury" "$CLIP"
+  echo "   video: $OUT/jury/$CLIP.mp4"
+}
+
+if [ "$MODE" = show ] && [ $# -eq 0 ]; then
+  # Like watch.sh: pick a video and the switches, watch it, next one; Cancel stops.
+  while VIDEO="$(pick_video)"; do
+    [ -f "$VIDEO" ] || { echo "no such video: $VIDEO"; continue; }
+    show "$VIDEO" "$(pick_switches)"
+    [ "$LIVE" = 1 ] || play "$OUT/jury/$CLIP.mp4"
+  done
+  exit 0
+fi
+
+VIDEO="$(video_of "${1:-$(demo_clips | head -n 1)}")" || exit 1
+show "$VIDEO" "$DEFAULT_SWITCHES" || exit 1
 
 if [ "$MODE" = bench ]; then
   : > "$OUT/times.txt"
@@ -145,8 +173,4 @@ if [ "$MODE" = bench ]; then
   echo
   python3 "$REPORT" bench "$OUT" "$CLIP" CPU GPU NPU GPU_noCLIP | tee "$OUT/report.txt"
 fi
-
-echo "   video: $OUT/jury/$CLIP.mp4"
-# Shown live already: no second playback (unless the window could not open).
-{ grep -q "^live view: " "$OUT/jury/$CLIP.log" && ! grep -q "^live view failed" "$OUT/jury/$CLIP.log"; } 2>/dev/null \
-  || play "$OUT/jury/$CLIP.mp4"
+[ "$LIVE" = 1 ] || play "$OUT/jury/$CLIP.mp4"

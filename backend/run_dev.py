@@ -28,6 +28,7 @@ from ai.evd.config import load_config, resolve_path  # noqa: E402
 from ai.evd.pipeline import Pipeline  # noqa: E402
 from ai.evd.types import Detection, FrameResult  # noqa: E402
 from backend.app.output import ResultWriters  # noqa: E402
+from backend.app.live import LiveView  # noqa: E402
 from backend.app.overlay import Overlay  # noqa: E402
 from backend.app.video_io import H264Writer, VideoReader  # noqa: E402
 
@@ -107,6 +108,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     video = None if args.no_video else H264Writer(out_video, reader.width, reader.height, reader.fps)
     overlay = Overlay(cfg, reader.fps)
+    live = None if video is None else LiveView.from_env(clip)  # EVD_LIVE=1: frames in the browser too
 
     saved: List[Optional[list]] = []
     times: List[float] = []
@@ -135,6 +137,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 except Exception:
                     traceback.print_exc()
                 video.write(frame)
+                if live is not None:
+                    live.push(frame)
             writers.write(result)
             times.append(t)
             active.append(result.to_spec()["emergency_active"])

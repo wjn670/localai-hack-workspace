@@ -3,8 +3,8 @@
 #
 #   bash backend/dlstreamer/pipeline.sh <video.mp4> [output_dir]
 #   EVD_DEVICE=NPU bash backend/dlstreamer/pipeline.sh <video.mp4>
-#   EVD_LIVE=1 bash backend/dlstreamer/pipeline.sh <video.mp4>   # + a window with the annotated video
-#                                                                 #   while it is processed (needs a screen)
+#   EVD_LIVE=1 bash backend/dlstreamer/pipeline.sh <video.mp4>   # + the annotated frames live in a browser
+#                                                                 #   (http://127.0.0.1:8090/, backend/app/live.py)
 #
 # Runs inside the DL Streamer container (backend/dlstreamer/docker.sh).
 # Frames reach gvapython in system memory (format=BGR) because our flash analysis reads
@@ -45,26 +45,6 @@ if [ "${EVD_OV_CACHE:-}" != 0 ] && gst-inspect-1.0 gvadetect 2>/dev/null | grep 
   [[ "$CACHE_DIR" != *" "* ]] && mkdir -p "$CACHE_DIR" 2>/dev/null && CACHE="ie-config=CACHE_DIR=$CACHE_DIR"
 fi
 
-# Live view: the annotated frames also go to a window as soon as they are done, so nobody waits for
-# the whole video. A leaky queue: the window never slows the processing down. sync=false: frames
-# show at processing speed, so the FPS on screen stays the real one.
-LIVE=""
-if [ "${EVD_LIVE:-0}" = 1 ]; then
-  SINK=""
-  for s in xvimagesink ximagesink glimagesink autovideosink; do
-    if gst-inspect-1.0 "$s" >/dev/null 2>&1 \
-       && timeout 10 gst-launch-1.0 -q videotestsrc num-buffers=1 ! videoconvert ! "$s" >/dev/null 2>&1; then
-      SINK="$s"; break
-    fi
-  done
-  if [ -n "$SINK" ]; then
-    echo "live view: $SINK"
-    LIVE="t. ! queue leaky=downstream max-size-buffers=2 ! videoconvert ! $SINK sync=false"
-  else
-    echo "live view: no window possible here (no screen in the container?): the video is saved as usual" >&2
-  fi
-fi
-
 # GStreamer's own messages go to a log file; the terminal gets a one-line summary.
 LOG="$OUT_DIR/$CLIP.gst.log"
 START=$(date +%s.%N)
@@ -76,34 +56,20 @@ echo "processing $CLIP ..."
   [ -f "$OUT_DIR/$CLIP.jsonl" ] && echo "  $(wc -l < "$OUT_DIR/$CLIP.jsonl") frames done"
 done) &
 PROGRESS=$!
-run() {  # run [live branch]: the whole pipeline once
-  gst-launch-1.0 -e \
-    filesrc location="$IN" ! decodebin3 ! videoconvert ! video/x-raw,format=BGR ! \
-    gvadetect model="$MODEL" device="$DEVICE" threshold=0.25 $CACHE ! queue ! \
-    gvapython module="$ROOT/backend/dlstreamer/gva_evd.py" class=EvdBridge \
-      kwarg="{\"out_dir\": \"$OUT_DIR\", \"clip\": \"$CLIP\", \"detector_device\": \"$DEVICE\"}" ! \
-    tee name=t ! queue ! videoconvert ! $ENCODER ! h264parse ! mp4mux ! \
-    filesink location="$OUT_DIR/$CLIP.mp4" $1 >"$LOG" 2>&1
-}
-run "$LIVE" || STATUS=$?
-if [ "$STATUS" -ne 0 ] && [ -n "$LIVE" ] && ! grep -qi "window was closed" "$LOG"; then
-  # The window itself broke the run: once more without it, rather than falling back to the OpenCV runner.
-  echo "live view failed (see $LOG): running again without the window"
-  cp "$LOG" "$LOG.live"
-  LIVE=""; STATUS=0
-  run "" || STATUS=$?
-fi
+gst-launch-1.0 -e \
+  filesrc location="$IN" ! decodebin3 ! videoconvert ! video/x-raw,format=BGR ! \
+  gvadetect model="$MODEL" device="$DEVICE" threshold=0.25 $CACHE ! queue ! \
+  gvapython module="$ROOT/backend/dlstreamer/gva_evd.py" class=EvdBridge \
+    kwarg="{\"out_dir\": \"$OUT_DIR\", \"clip\": \"$CLIP\", \"detector_device\": \"$DEVICE\"}" ! \
+  videoconvert ! $ENCODER ! h264parse ! mp4mux ! \
+  filesink location="$OUT_DIR/$CLIP.mp4" >"$LOG" 2>&1 || STATUS=$?
 END=$(date +%s.%N)
 kill "$PROGRESS" 2>/dev/null || true
 FRAMES=$(wc -l < "$OUT_DIR/$CLIP.jsonl" 2>/dev/null || echo 0)
 
-grep -h "^gva_evd:" "$LOG" || true
+grep -h "^gva_evd:\|^live view:" "$LOG" || true
 awk -v f="$FRAMES" -v a="$START" -v b="$END" -v d="$DEVICE" 'BEGIN {
   s = b - a; printf "DL Streamer: %d frames in %.1f s = %.1f FPS (detector on %s, start-up included)\n", f, s, f / (s > 0 ? s : 1), d }'
-if [ "$STATUS" -ne 0 ] && [ -n "$LIVE" ] && grep -qi "window was closed" "$LOG"; then
-  echo "stopped: the live window was closed (the saved video may be cut short)"
-  STATUS=0
-fi
 if [ "$STATUS" -ne 0 ]; then
   echo "GStreamer stopped with an error (full log: $LOG):" >&2
   tail -n 25 "$LOG" >&2

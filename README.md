@@ -58,8 +58,9 @@ makes `ai/models/clip_vitb32/` once (torch is only needed for this export). With
 runs without the CLIP check and says so.
 
 **DL Streamer on the Intel laptop:** `bash backend/dlstreamer/install.sh` builds the image (Intel's
-official DL Streamer image + our code), `bash backend/dlstreamer/demo.sh <clip.mp4>` runs the video as
-the jury would and measures FPS with the detector on CPU / GPU / NPU.
+official DL Streamer image + our code), `bash backend/dlstreamer/demo.sh <clip.mp4>` runs a video as
+the jury would and plays it (`--bench`: FPS with the detector on CPU / GPU / NPU, `--record`: backup
+videos of the demo clips). All demo and test commands: [`docs/intel-laptop.md`](docs/intel-laptop.md).
 
 ## Tools
 | Command | What |

@@ -1,0 +1,11 @@
+# Videos for the stage demo, in the order we show them. One clip name (data/clips/<name>.mp4) per line.
+# `bash backend/dlstreamer/demo.sh --record` renders all of them as backup videos and checks each one
+# against its label (data/labels/<name>.json): emergency vehicles must alert, traps must stay quiet.
+fisheye_ny_ems               # day: ambulance crosses the intersection ahead
+night_ambulance_trafficjam   # night: ambulance weaves through stopped traffic
+pl_straz_pozarna_czolowka    # Polish fire engine, head-on
+still_ambulance_shoulder     # parked ambulance with its lights on (stationary)
+trap_ambulance_lights_off    # trap: ambulance WITHOUT lights = no alert ("the pulse, not the picture")
+trap_hazard_lights           # trap: hazard lights (amber, slow)
+trap_night_billboards        # trap: blinking billboards at night
+trap_school_bus_red_lights   # trap: school bus red stop lights

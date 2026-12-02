@@ -5,6 +5,7 @@ vehicle is decided by the flash analysis, not here.
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
@@ -26,6 +27,19 @@ def pick_device(available: Sequence[str], requested: Optional[str]) -> str:
     print("[detector] device %s not available (found: %s), using CPU" % (req, ", ".join(available)),
           file=sys.stderr)
     return "CPU"
+
+
+def model_cache(core) -> None:
+    """Keeps compiled models on disk (outputs/ov_cache/, or EVD_OV_CACHE), so only the first run on a
+    laptop pays for compiling on the GPU / NPU; later runs start in seconds. EVD_OV_CACHE=0: off."""
+    where = os.environ.get("EVD_OV_CACHE") or str(Path(__file__).resolve().parents[2] / "outputs" / "ov_cache")
+    if where == "0":
+        return
+    try:
+        os.makedirs(where, exist_ok=True)
+        core.set_property({"CACHE_DIR": where})
+    except Exception as exc:  # a read-only disk or an old OpenVINO: compile every time, as before
+        print("[detector] no model cache (%s)" % exc, file=sys.stderr)
 
 
 def nms(boxes: np.ndarray, scores: np.ndarray, iou_thr: float) -> List[int]:
@@ -65,6 +79,7 @@ class Detector:
 
         model_path = Path(model_path)
         core = ov.Core()
+        model_cache(core)
         model = core.read_model(str(model_path))
         if model.input(0).partial_shape.is_dynamic:
             model.reshape({0: [1, 3, 640, 640]})  # NPU needs a fixed shape

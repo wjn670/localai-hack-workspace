@@ -17,9 +17,14 @@ share when `.env` holds `EVD_CLIPS_SHARE=https://.../s/<token>`.
 | Command | What |
 |---|---|
 | `./run.sh video.mp4 [out_dir]` | the jury's command: annotated MP4 + `<clip>.jsonl` + `<clip>.debug.jsonl` |
-| `bash backend/dlstreamer/demo.sh [clip\|video.mp4]` | runs it, prints frames / alerts / first alert / FPS / devices, checks the JSONL format, plays the video |
+| `bash backend/dlstreamer/demo.sh` | asks for a video: ANY file from this computer (a file window, or a path dragged into the terminal; Enter = the default demo clip), then as below |
+| `bash backend/dlstreamer/demo.sh [clip\|video.mp4]` | runs it with a **live window**: the annotated frames appear while they are processed, no waiting for the end; then frames / alerts / first alert / FPS / devices and a JSONL format check |
 | `bash backend/dlstreamer/demo.sh --bench [clip]` | + the same video with YOLO on CPU, GPU and NPU and without CLIP: FPS per device |
 | `bash backend/dlstreamer/demo.sh --record` | backup videos of every clip in `data/demo_clips.txt` into `outputs/demo/backup/`, each checked against its label (emergency vehicles alert, traps stay quiet) |
+
+No waiting on stage: compiled models stay in `outputs/ov_cache/`, so only the very first run on the
+laptop compiles YOLO for the GPU and CLIP for the NPU. Run the demo once before going on stage.
+Closing the live window stops the run. `EVD_LIVE=0` = no window, the video plays after the run as before.
 
 Before the stage: `--record` once, watch the backups, keep `outputs/demo/backup/` on a USB stick too.
 A "CHECK" line in its table means a clip did not do what its label says: pick another clip or look at it.
@@ -44,4 +49,6 @@ most 5 points lower. Reports stay in `outputs/check/<logic>/`.
 - `EVD_CONFIG=backend/dlstreamer/no_clip.yaml ./run.sh video.mp4`: any YAML on top of `config/default.yaml`
 - `EVD_OVERLAY="suspect=0,idle=1,lightbar=1" ./run.sh video.mp4`: what the overlay draws
 - `EVD_RUNNER=opencv ./run.sh video.mp4`: the OpenCV runner instead of DL Streamer
-- `EVD_NO_OPEN=1 bash backend/dlstreamer/demo.sh`: never open a player (over ssh)
+- `EVD_LIVE=1 ./run.sh video.mp4`: the annotated video in a window while it is processed
+- `EVD_OV_CACHE=0 ./run.sh video.mp4`: compile the models every time (no cache in `outputs/ov_cache/`)
+- `EVD_NO_OPEN=1 bash backend/dlstreamer/demo.sh`: never open a window or player (over ssh)

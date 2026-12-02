@@ -19,7 +19,7 @@ from typing import List, Optional, Sequence
 import cv2
 import numpy as np
 
-from .detector import pick_device
+from .detector import model_cache, pick_device
 from .types import Box
 
 SIZE = 224
@@ -53,6 +53,7 @@ class LooksModel:
         import openvino as ov
 
         core = ov.Core()
+        model_cache(core)
         model = core.read_model(str(model_path))
         self.device = pick_device(core.available_devices, device)
         if self.device.startswith("NPU"):

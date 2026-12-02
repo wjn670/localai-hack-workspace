@@ -94,6 +94,11 @@ fusion:
   max_tracks: 12          # analyse at most this many vehicles per frame (largest first)
   max_box_width: 0.85     # never alert on a box wider than this share of the frame: it is the
                           # dashcam's own bonnet (review marks: no real vehicle lost; 9 = off)
+  max_lamp_y: 0.8         # never alert on a lightbar whose centre sits below this share of the frame
+                          # height: roof lamps sit near the horizon, the bonnet and its reflections low (9 = off)
+  max_untyped_box_area: 0.3 # never alert on a box bigger than this share of the frame that the
+                          # emergency-vehicle model does not recognise: a building or a wall (9 = off;
+                          # review marks: 2.6% of false alert frames, 98.6% of real ones kept; not replayable)
   # Evidence counter: report a vehicle only after its lamps flashed for a while (real beacons
   # keep flashing for seconds, most false alarms are short bursts). Seconds of evidence:
   evidence_counter: true   # on: replay 23 tune clips F1 0.308 -> 0.351, false alarm 1536 -> 1213 s/h, caught 70% -> 65%
@@ -105,6 +110,15 @@ fusion:
   evidence_big_lamp_weight: 1.5   # ...and fills faster
   evidence_small_lamp_weight: 0.5 # small glints fill slower
   evidence_red_only_weight: 0.5   # red-only light (brake/tail lights, traffic lights) fills slower
+
+windscreen:
+  # Lamps that stay on the same pixels while their vehicle's box travels are a reflection in our
+  # windscreen laid over that vehicle (ai/evd/windscreen.py). Replay 21 clips, with max_lamp_y 0.8:
+  # false alarm 1019 -> 959 s/h, F1 0.349 -> 0.359, caught 67% = 67%, no real vehicle lost.
+  anchor_window_s: 1.5
+  anchor_min_span_s: 0.8
+  anchor_min_move: 0.4    # the box must travel at least this many box widths to judge
+  anchor_min_follow: 0.5  # lamps travelling less than this share of the box's way = reflection (0 = off)
 
 motion:
   window_s: 1.5

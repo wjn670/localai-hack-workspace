@@ -25,6 +25,7 @@ from .lock import LockManager
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
 from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
+from .windscreen import LampAnchor
 
 
 class _TrackState:
@@ -34,6 +35,7 @@ class _TrackState:
         self.evidence = EvidenceCounter(cfg["fusion"])
         self.motion = MotionEstimator(cfg["motion"]["window_s"], cfg["motion"]["min_span_s"],
                                       cfg["motion"]["rate"])
+        self.anchor = LampAnchor(cfg["windscreen"])
         self.last = None  # last FlashFeatures, for inspection
         self.types: Deque[Tuple[float, str, float, float]] = deque()  # (t, family, score, lights_on)
 
@@ -69,6 +71,24 @@ class Pipeline:
         self._alert = False
         # Vehicle lock (lock.py, team/LOCK_PLAN.md): None while switched off.
         self.lock = LockManager(self.cfg) if self.cfg.get("lock", {}).get("enabled", False) else None
+
+    def _not_a_vehicle_ahead(self, vehicle: VehicleResult, follow: Optional[float], width: int,
+                             height: int) -> Optional[str]:
+        """Why an alerting vehicle can't be an emergency vehicle ahead of us, or None."""
+        fc = self.cfg["fusion"]
+        x1, y1, x2, y2 = vehicle.box
+        if x2 - x1 > fc.get("max_box_width", 9) * width:
+            return "box wider than %d%% of the frame (dashcam bonnet)" % (100 * fc["max_box_width"])
+        bar = vehicle.lightbar_box
+        if bar is not None and (bar[1] + bar[3]) / 2 > fc.get("max_lamp_y", 9) * height:
+            return "flashing light low in the frame (our bonnet or the road, not a roof)"
+        if follow is not None and follow < self.cfg["windscreen"]["anchor_min_follow"]:
+            return "flashing light stays put while the vehicle moves (windscreen reflection)"
+        recognised = vehicle.type_score >= fc["type_min_score"]
+        if self.type_detector is not None and not recognised and \
+                (x2 - x1) * (y2 - y1) > fc.get("max_untyped_box_area", 9) * width * height:
+            return "huge box the emergency-vehicle model does not recognise (building, wall)"
+        return None
 
     def _resolve_shared_lamps(self, result: FrameResult) -> None:
         """The same flashing lamps can fall inside two overlapping vehicles (an ambulance passing
@@ -203,6 +223,7 @@ class Pipeline:
         for rank, tr in enumerate(by_size):
             vehicle = VehicleResult(track_id=tr.id, box=tr.box, confidence=0.0, state=NONE,
                                     det_score=tr.score, reason="not analysed (too many vehicles)")
+            follow = None
             if rank < cfg["fusion"]["max_tracks"]:
                 st = self._states.setdefault(tr.id, _TrackState(cfg))
                 flash = st.flash.update(frame_bgr, tr.box, t, brightness)
@@ -224,6 +245,9 @@ class Pipeline:
                 vehicle.colors, vehicle.pulse, vehicle.reason = flash.colors, flash.pulse, flash.reason
                 vehicle.motion = st.motion.update(tr.box, t)
                 vehicle.lf = dict(flash.lf)
+                follow = st.anchor.update(t, tr.box, flash.lightbar_box)
+                if follow is not None:
+                    vehicle.lf["lamp_follow"] = round(follow, 3)
                 signals[tr.id] = flash.lamp_signal
                 if state != NONE:
                     vehicle.lightbar_box = flash.lightbar_box
@@ -233,9 +257,10 @@ class Pipeline:
             typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
             needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
-            if reported and tr.box[2] - tr.box[0] > fc.get("max_box_width", 9) * width:
-                reported = False  # a box this wide is the dashcam's own bonnet, never a vehicle ahead
-                vehicle.reason = "box wider than %d%% of the frame (dashcam bonnet)" % (100 * fc["max_box_width"])
+            if reported:
+                why_not = self._not_a_vehicle_ahead(vehicle, follow, width, height)
+                if why_not:
+                    reported, vehicle.reason = False, why_not
             (result.vehicles if reported else result.candidates).append(vehicle)
 
         self._sync_features(result, signals)

@@ -8,7 +8,7 @@ from ai.evd.types import Detection
 from ai.tools.make_synthetic import BLUE, RED, Lamp, Vehicle, moving_box, render
 
 T_ON, T_OFF, DURATION, FPS = 2.0, 5.5, 8.0, 30.0
-LOCK_ON = {"lock": {"enabled": True}}
+LOCK_ON = {"lock": {"enabled": True}, "looks": {"enabled": False}}  # drawn scenes: CLIP off (test_looks.py)
 
 
 def run(cfg, hide=None, **kwargs):
@@ -31,7 +31,7 @@ def bar(hz, phase=0.0, colours=(BLUE, RED)):
 
 
 def test_lock_off_is_todays_behaviour():
-    pipeline, rows = run(load_config())
+    pipeline, rows = run(load_config(overrides={"looks": {"enabled": False}}))
     assert pipeline.lock is None
     for _, result, _ in rows:
         for v in json.loads(json.dumps(result.to_debug()))["vehicles"]:

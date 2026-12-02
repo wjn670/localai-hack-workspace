@@ -23,7 +23,9 @@ MAX_RELEASE_S = 1.5  # time from the last flash to emergency_active going false
 def run_scene(scene="day", fps=30.0, size=(640, 360), lock=False, **kwargs):
     """Runs the pipeline on a synthetic scene with the scene's own boxes as detections.
     `lock`: with the vehicle lock (ai/evd/lock.py) switched on; every behaviour test runs both ways."""
-    pipeline = Pipeline(load_config(overrides={"lock": {"enabled": lock}}), detector=None)
+    # Drawn scenes: CLIP (ai/evd/looks.py) cannot recognise a drawn rectangle as an ambulance, so it is off
+    # here; tests/test_looks.py covers it.
+    pipeline = Pipeline(load_config(overrides={"lock": {"enabled": lock}, "looks": {"enabled": False}}), detector=None)
     rows = []
     for t, frame, truth in render(scene, fps, DURATION, size, T_ON, T_OFF, **kwargs):
         detections = [Detection(tuple(g["det_box"]), 0.9, 2, g["kind"]) for g in truth]
@@ -121,7 +123,7 @@ def test_details_for_the_viewer(day):
 
 
 def test_no_vehicles_no_alert():
-    pipeline = Pipeline(load_config(), detector=None)
+    pipeline = Pipeline(load_config(overrides={"looks": {"enabled": False}}), detector=None)
     frame = np.zeros((90, 160, 3), np.uint8)
     for i in range(10):
         result = pipeline.process_frame(frame, i / 30.0, [])

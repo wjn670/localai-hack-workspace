@@ -36,7 +36,7 @@ def vehicle(box, bar, type_score=0.0):
 
 
 def test_low_lamps_bonnet_and_huge_unrecognised_boxes_never_alert():
-    p = Pipeline(load_config(), type_detector=object())
+    p = Pipeline(load_config(overrides={"looks": {"enabled": False}}), type_detector=object())
     w, h = 1280, 720
     roof = vehicle((500, 300, 700, 450), (560, 300, 640, 320))
     assert p._not_a_vehicle_ahead(roof, None, w, h) is None

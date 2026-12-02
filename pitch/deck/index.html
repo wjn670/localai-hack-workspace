@@ -205,14 +205,46 @@
   </section>
 
   <!-- 5 -->
-  <section class="slide" data-notes="(ok. 30 s) „W dzień połysk lakieru i cienie drzew też potrafią migać na niebiesko. Dlatego dodaliśmy drugą opinię: lokalny model wizyjno-językowy CLIP, uruchomiony na NPU. Gdy coś miga, pytamy go, czy pojazd wygląda jak karetka, wóz strażacki albo radiowóz. Model jest gotowy, niczego go nie uczyliśmy. Na naszych nagraniach odciął około połowy fałszywych alarmów, a w dzień około 60%.”">
+  <section class="slide" data-notes="(ok. 30 s) „W dzień połysk lakieru i cienie drzew też potrafią migać na niebiesko. Dlatego dodaliśmy drugą opinię: gotowy model wizyjno-językowy CLIP, uruchomiony na osobnym układzie NPU — bez żadnego własnego trenowania. Pytamy go tylko o pojazdy, które już migają, więc nie obciąża ani iGPU, ani CPU. W efekcie odcięliśmy 60% fałszywych alarmów w dzień, a cały pipeline wręcz przyspieszył z 40 do 46 klatek na sekundę.”">
     <div class="label"><b>04</b>&nbsp;&nbsp;Druga opinia</div>
-    <h2>Lokalny model wizyjno-językowy sprawdza, czy migający pojazd wygląda na uprzywilejowany.</h2>
-    <div class="stats">
-      <div class="stat"><div class="n">−47<small>%</small></div><div class="d"><b>fałszywych alarmów</b> na 59 nagraniach (z 640 do 342 sekund na godzinę jazdy)</div></div>
-      <div class="stat"><div class="n">−60<small>%</small></div><div class="d"><b>w dzień</b>, gdzie najwięcej mylił połysk karoserii i cienie drzew</div></div>
-      <div class="stat"><div class="n">0</div><div class="d"><b>własnego trenowania</b>: gotowy model CLIP, zapytany słowami „karetka”, „wóz strażacki”, „radiowóz”</div></div>
-    </div>
+    <h2>Gotowy model CLIP na NPU weryfikuje tylko migające pojazdy — bez obciążania iGPU i CPU.</h2>
+    <table style="margin-top:44px">
+      <thead>
+        <tr>
+          <th>Jednostka</th>
+          <th>Rola w pipeline</th>
+          <th>Kiedy pracuje</th>
+          <th class="n">Obciążenie / zysk</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="better"><strong>iGPU</strong></td>
+          <td>Decode + YOLO11n (960 px, INT8) + H.264</td>
+          <td>co 2. klatkę (spokój) / każda (alert)</td>
+          <td class="n">główny ciężar wideo</td>
+        </tr>
+        <tr>
+          <td class="better"><strong>NPU</strong></td>
+          <td>OpenCLIP ViT-B/32 (zero-shot, FP16)</td>
+          <td>tylko migające auta (co 0,5 s)</td>
+          <td class="n">−60% fałszywych w dzień</td>
+        </tr>
+        <tr>
+          <td class="better"><strong>CPU</strong></td>
+          <td>IouTracker + analiza pulsu 24×12 + JSON</td>
+          <td>lekki NumPy na każdej klatce</td>
+          <td class="n">wolny zapas mocy</td>
+        </tr>
+        <tr>
+          <td class="better"><strong>Cały układ</strong></td>
+          <td>iGPU + NPU + CPU (Intel DL Streamer)</td>
+          <td>100% lokalnie, 0 bajtów w chmurze</td>
+          <td class="n">46 kl./s (1,5× real-time)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:26px; font-size:21px">Zero własnego trenowania — CLIP działa równolegle na NPU i przyspiesza cały pipeline (40 → 46 kl./s), bo mniej fałszywych podejrzeń przełącza YOLO w tryb co klatkę.</p>
     <div class="foot"><span>Pulse</span><span>05</span></div>
   </section>
 

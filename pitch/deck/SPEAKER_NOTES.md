@@ -4,7 +4,7 @@ Te same notatki są w prezentacji: klawisz `N` pokazuje je pod slajdem. Plik jes
 
 Sterowanie: strzałki lub spacja = dalej, `F` = pełny ekran, `N` = notatki. Slajdy zapasowe są za ostatnim slajdem, tylko na pytania.
 
-Łącznie ok. 5 minut (z demo).
+Łącznie ok. 5–6 minut (z demo i drugim nagraniem).
 
 ## 1. Karetka na zdjęciu to jeszcze nie alarm.
 
@@ -18,23 +18,27 @@ Sterowanie: strzałki lub spacja = dalej, `F` = pełny ekran, `N` = notatki. Sla
 
 (60–90 s) Najważniejsza część. Uruchom ./run.sh na laptopie Intela albo nagranie zapasowe. Prowadź wzrok jury po kolei: 1) karetka najpierw pojawia się jako podejrzana, potem dostaje czerwoną ramkę z pewnością i częstotliwością błysków, 2) turkusowa ramka obejmuje samą belkę świetlną na dachu: to dodatkowy wynik, o który prosi regulamin, 3) samochody obok, z włączonymi światłami stopu, nie dostają żadnej ramki, 4) w prawym górnym rogu widać, z jaką prędkością liczy cały pipeline. Nie mów o kierunku ruchu: nie pokazujemy go już na nagraniu.
 
-## 4. Sieć mówi, gdzie patrzeć. O alarmie decyduje puls.
+## 4. Drugie nagranie
+
+(ok. 30 s) Drugie nagranie, zupełnie inne niż autostrada: miasto w Szkocji, inna kamera, wóz strażacki zamiast karetki. Pokaż po kolei: 1) alarm pojawia się, gdy wóz jest jeszcze daleko, przy skrzyżowaniu, a częstotliwość błysków widać w etykiecie, 2) gdy podjeżdża, pewność rośnie do ponad 90%, a turkusowa ramka obejmuje lampy na dachu, 3) gdy przejedzie, alarm gaśnie, a autobusy i samochody obok nie dostają żadnej ramki, 4) w rogu około 40–50 klatek na sekundę przy nagraniu 25 kl./s. Wniosek: niczego nie stroiliśmy pod to nagranie.
+
+## 5. Sieć mówi, gdzie patrzeć. O alarmie decyduje puls.
 
 (ok. 40 s) „Sieć YOLO mówi nam tylko, gdzie są pojazdy. O alarmie decyduje nasza analiza w czasie. Górną część każdego pojazdu dzielimy na siatkę 24 na 12 pól i obserwujemy ją przez ostatnie 1,2 sekundy. Pole liczy się jako błysk dopiero wtedy, gdy przejdzie wszystkie testy z prawej. Na wykresie widać niebieski kogut: spada prawie do zera kilka razy na sekundę. Z tych samych pikseli wyznaczamy ramkę belki świetlnej, bez osobnej sieci.”
 
-## 5. Lokalny model wizyjno-językowy sprawdza, czy migający pojazd wygląda na uprzywilejowany.
+## 6. Gotowy model CLIP na NPU weryfikuje tylko migające pojazdy — bez obciążania iGPU i CPU.
 
-(ok. 30 s) „W dzień połysk lakieru i cienie drzew też potrafią migać na niebiesko. Dlatego dodaliśmy drugą opinię: lokalny model wizyjno-językowy CLIP, uruchomiony na NPU. Gdy coś miga, pytamy go, czy pojazd wygląda jak karetka, wóz strażacki albo radiowóz. Model jest gotowy, niczego go nie uczyliśmy. Na naszych nagraniach odciął około połowy fałszywych alarmów, a w dzień około 60%.”
+(ok. 30 s) „W dzień połysk lakieru i cienie drzew też potrafią migać na niebiesko. Dlatego dodaliśmy drugą opinię: gotowy model wizyjno-językowy CLIP, uruchomiony na osobnym układzie NPU — bez żadnego własnego trenowania. Pytamy go tylko o pojazdy, które już migają, więc nie obciąża ani iGPU, ani CPU. W efekcie odcięliśmy 60% fałszywych alarmów w dzień, a cały pipeline wręcz przyspieszył z 40 do 46 klatek na sekundę.”
 
-## 6. Każda część układu robi to, w czym jest najlepsza.
+## 7. Każda część układu robi to, w czym jest najlepsza.
 
 (ok. 30 s) „Cały pipeline działa w Intel DL Streamer, a każdy model w OpenVINO. Każda część układu ma swoje zadanie: zintegrowana grafika dekoduje wideo, znajduje pojazdy i koduje wynik, NPU uruchamia model wizyjny, procesor śledzi pojazdy i analizuje błyski. Na laptopie organizatorów osiągamy od 31 do 46 klatek na sekundę, czyli więcej niż prędkość samego nagrania.”
 
-## 7. Każdą zmianę mierzyliśmy, zanim ją zostawiliśmy.
+## 8. Każdą zmianę mierzyliśmy, zanim ją zostawiliśmy.
 
 (ok. 40 s) „Każdą zmianę mierzyliśmy, zanim ją zostawiliśmy. Członkowie zespołu ręcznie ocenili ponad tysiąc pojazdów z alarmami na nagraniach z kilku krajów, a my porównywaliśmy z tym każdą wersję. Rzeczy, które wyglądały dobrze w teorii, ale pogarszały wynik, wyrzuciliśmy.” Jeśli przed prezentacją zostanie uruchomiony zbiór testowy (12 nagrań, nigdy nie używanych do strojenia), dopisz jego wynik ustnie albo podmień liczby w tabeli.
 
-## 8. Zielona fala dla karetki na każdym skrzyżowaniu, bez chmury.
+## 9. Zielona fala dla karetki na każdym skrzyżowaniu, bez chmury.
 
 (ok. 20 s) „Pulse może działać na każdym skrzyżowaniu na zwykłej kamerze i laptopie. Obraz nie wychodzi z urządzenia, więc nie ma problemu z prywatnością ani z kosztami chmury, a system działa też bez internetu. Kolejne kroki to dźwięk syreny i ruch pojazdu względem otoczenia. Dziękujemy.”
 

@@ -120,6 +120,8 @@ fusion:
   evidence_big_lamp_weight: 1.5   # ...and fills faster
   evidence_small_lamp_weight: 0.5 # small glints fill slower
   evidence_red_only_weight: 0.5   # red-only light (brake/tail lights, traffic lights) fills slower
+  evidence_typed_score: 0.4       # a vehicle CLIP scores this high as an emergency vehicle...
+  evidence_typed_weight: 1.5      # ...fills at least this fast, small or red-only lamps too (distant ambulances)
 
 windscreen:
   # Lamps that stay on the same pixels while their vehicle's box travels are a reflection in our

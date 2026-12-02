@@ -145,7 +145,10 @@ class Pipeline:
             if st is None:
                 others.append(v)
                 continue
-            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt, divs.get(v.track_id, 1.0)):
+            fcfg = self.cfg["fusion"]
+            typed = (v.type_score or 0.0) >= fcfg.get("evidence_typed_score", 9)
+            if st.evidence.update(id(v) in passed, v.lf, v.colors, dt, divs.get(v.track_id, 1.0),
+                                  fcfg.get("evidence_typed_weight", 0.0) if typed else 0.0):
                 if v.state not in ACTIVE_STATES:
                     v.state = HOLD
                 reported.append(v)

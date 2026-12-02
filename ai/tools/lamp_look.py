@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import itertools
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -30,6 +31,8 @@ from ai.tools.vehicle_type import EVERY, GRID, MEMORY  # noqa: E402
 
 WINDOW, SIZE = 24, 16  # frames watched (~0.8 s at 30 fps), crop size in pixels
 CACHE = ROOT / "outputs" / "lamp_look"
+DATASET = ROOT / "datasets" / "ev_dashcam_v1"  # C's dataset (eval/build_ev_dashcam_v1.py), unpacked from Nextcloud
+MANIFEST = ROOT / "eval" / "ev_dashcam_v1_manifest.jsonl"
 NAMES = ["depth", "depth_top", "regular", "rate", "duty", "flips", "lit_share", "hot_share", "pixel_pulse",
          "blue", "red", "amber", "white", "saturation", "alternate", "color_swap", "mean_v", "min_v",
          "steady_part", "lamp_w"]
@@ -123,18 +126,72 @@ def describe(clip: str, frames: list, video: Path):
     return [tuple(k) for k in keys], rows
 
 
+def dataset_rows(stacks: Path) -> dict:
+    """{clip: manifest rows that have a lamp stack} from C's dataset; {} when it is not unpacked."""
+    if not MANIFEST.is_file() or not stacks.is_dir():
+        return {}
+    out = defaultdict(list)
+    for line in MANIFEST.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if row["lamp"] and (stacks / row["lamp"]).is_file():
+            out[row["clip"]].append(row)
+    return out
+
+
+def describe_stacks(clip: str, rows: list, stacks: Path):
+    """Like describe(), from C's ready-made 24x16x16 lamp stacks: no video is decoded."""
+    cache = CACHE / (clip + ".stacks.npz")
+    if cache.exists():
+        data = np.load(cache)
+        return [tuple(k) for k in data["keys"]], data["rows"]
+    keys, out = [], []
+    for row in rows:
+        z = np.load(stacks / row["lamp"])
+        keys.append((row["frame"], row["track_id"]))
+        box = row["lightbar_box"] or row["box"]
+        out.append(describe_window(z["crops"], float(z["fps"])))
+        out[-1][-1] = np.log1p(box[2] - box[0])
+    CACHE.mkdir(parents=True, exist_ok=True)
+    keys_arr, rows_arr = np.array(keys, int).reshape(-1, 2), np.array(out, np.float32).reshape(-1, len(NAMES))
+    np.savez_compressed(cache, keys=keys_arr, rows=rows_arr)
+    return [tuple(k) for k in keys_arr], rows_arr
+
+
+def teacher_labels(rows_by_clip: dict) -> dict:
+    """{(clip, track id): real beacon} for tracks only the teacher labelled (nobody marked them)."""
+    out = {}
+    for clip, rows in rows_by_clip.items():
+        for row in rows:
+            if row["source"] == "teacher":
+                out[clip, row["track_id"]] = row["class"] == "ev_on"
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clips", type=Path, default=ROOT / "data" / "clips")
+    ap.add_argument("--stacks", type=Path, nargs="?", const=DATASET,
+                    help="read lamp stacks from C's dataset folder (default %s) instead of decoding video" % DATASET)
+    ap.add_argument("--teacher", type=float, default=0.0, metavar="WEIGHT",
+                    help="also train on the teacher's labels of unmarked tracks, with this weight (needs --stacks)")
     args = ap.parse_args()
     all_runs, human = runs(), marks()
     label = dict(from_truth(all_runs))
     label.update(human)
     clips = load()
     samples = {}
+    ds = dataset_rows(args.stacks) if args.stacks else {}
+    if args.stacks and not ds:
+        print("no lamp stacks in %s: unpack the Nextcloud /datasets/ev_dashcam_v1_lamps archives there" % args.stacks)
+        return 1
+    teacher = {k: v for k, v in teacher_labels(ds).items() if k not in label} if args.teacher > 0 else {}
     for c in clips:
         video = args.clips / (c["name"] + ".mp4")
-        if video.exists():
+        if args.stacks:
+            if c["name"] in ds:
+                print("reading lamp stacks of %s" % c["name"], flush=True)
+                samples[c["name"]] = describe_stacks(c["name"], ds[c["name"]], args.stacks)
+        elif video.exists():
             print("watching lamps in %s" % c["name"], flush=True)
             samples[c["name"]] = describe(c["name"], all_runs[c["name"]], video)
 
@@ -148,10 +205,14 @@ def main() -> int:
             for _, tid in okeys:
                 per_track[tid] += 1
             for (_, tid), row in zip(okeys, orows):
-                if (other, tid) in label:
+                known = label.get((other, tid))
+                scale = 1.0
+                if known is None and (other, tid) in teacher:
+                    known, scale = teacher[other, tid], args.teacher
+                if known is not None:
                     x.append(row)
-                    y.append(label[other, tid])
-                    w.append(1 / np.sqrt(per_track[tid]))
+                    y.append(known)
+                    w.append(scale / np.sqrt(per_track[tid]))
         x, y, w = np.nan_to_num(np.array(x)), np.array(y, float), np.array(w)
         w = np.where(y == 1, w / w[y == 1].sum(), w / w[y == 0].sum())
         model_fn = train(x, y, w / w.mean())

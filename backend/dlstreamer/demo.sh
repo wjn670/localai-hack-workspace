@@ -108,3 +108,10 @@ if "jury" in runs and (out / "jury" / (clip + ".debug.jsonl")).is_file():
     print("annotated video: %s" % video)
 print("wall s = whole command incl. container start and H.264 writing")
 EOF
+
+# Show the jury video right away (EVD_NO_OPEN=1 to skip, e.g. over ssh).
+VIDEO_OUT="$OUT/jury/$CLIP.mp4"
+if [ -f "$VIDEO_OUT" ] && [ "${EVD_NO_OPEN:-0}" != 1 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] \
+    && command -v xdg-open > /dev/null; then
+  xdg-open "$VIDEO_OUT" > /dev/null 2>&1 &
+fi

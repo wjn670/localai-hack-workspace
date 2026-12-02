@@ -167,3 +167,16 @@ lock:
   far_div: 1.0            # anywhere else
   mute_synced: true       # near, in its rhythm and dimmer: not reported at all while the lock lasts
 
+# Does a flashing vehicle LOOK like an emergency vehicle? (ai/evd/looks.py: ready-made OpenCLIP image
+# model, no training). When on, it replaces the emergency-vehicle detector (type_model is not run).
+looks:
+  enabled: false
+  model: ai/models/clip_vitb32/clip_image.xml   # ~170 MB, from ai/tools/export_clip.py or the team share
+  text: ai/models/clip_vitb32/text.npz
+  device: NPU             # Intel laptop: the NPU is free; falls back to CPU elsewhere
+  every_s: 0.5            # look at a flashing vehicle again after this long
+  memory: 0.5             # smoothing: new answer = memory * old + (1 - memory) * this look
+  min_score: 0.22         # looks like an emergency vehicle from here (review marks: keeps ~90% of real ones)
+  min_box_px: 20          # smaller vehicles are not looked at (too few pixels): they need the strict certainty
+  block_ordinary: false   # true: a vehicle that clearly looks ordinary is never reported; false: it only
+                          # needs fusion.min_report_certainty_untyped, like an unrecognised vehicle today

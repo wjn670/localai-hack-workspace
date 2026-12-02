@@ -22,6 +22,7 @@ from .config import load_config
 from .flash import FlashAnalyzer
 from .fusion import EvidenceCounter, TrackFusion
 from .lock import LockManager
+from .looks import LooksModel
 from .motion import MotionEstimator
 from .tracker import IouTracker, iou, overlap_of_smaller
 from .types import ACTIVE_STATES, HOLD, NONE, Detection, FrameResult, VehicleResult
@@ -38,6 +39,8 @@ class _TrackState:
         self.anchor = LampAnchor(cfg["windscreen"])
         self.last = None  # last FlashFeatures, for inspection
         self.types: Deque[Tuple[float, str, float, float]] = deque()  # (t, family, score, lights_on)
+        self.look: Optional[float] = None  # does it look like an emergency vehicle (looks.py), smoothed
+        self.look_t = -1e9
 
 
 def _family(label: str) -> str:
@@ -61,7 +64,12 @@ class Pipeline:
         tc = self.cfg["tracker"]
         self.tracker = IouTracker(tc["iou_match"], tc["center_match"], tc["max_age_s"], tc["smooth"])
         self.devices = {"detector": getattr(detector, "device", "external")}
-        if type_detector is not None:
+        # "Looks like an emergency vehicle" (looks.py), when switched on in config: it then takes
+        # over from the emergency-vehicle detector, which is not run at all.
+        self.looks = LooksModel.load(self.cfg)
+        if self.looks is not None:
+            self.devices["looks model"] = self.looks.device
+        elif type_detector is not None:
             self.devices["ev model"] = getattr(type_detector, "device", "external")
         self.last_detections: Optional[List[Detection]] = None  # None = no detector run on this frame
         self._states: Dict[int, _TrackState] = {}
@@ -164,6 +172,23 @@ class Pipeline:
                     else:
                         a.lf["brightest_of_synced"] = False
 
+    def _update_looks(self, frame_bgr: np.ndarray, t: float, analysed) -> None:
+        """Asks the looks model about every flashing vehicle it has not seen for `looks.every_s`
+        (one batch per frame), and smooths each vehicle's answer over time."""
+        lc = self.cfg["looks"]
+        todo = [(tr, v) for tr, v in analysed
+                if v.state != NONE and tr.id in self._states and tr.box[3] - tr.box[1] >= lc["min_box_px"]
+                and t - self._states[tr.id].look_t >= lc["every_s"]]
+        if not todo:
+            return
+        scores = self.looks.score(frame_bgr, [tr.box for tr, _ in todo])
+        for (tr, _), s in zip(todo, scores):
+            if s is None:
+                continue
+            st = self._states[tr.id]
+            st.look = s if st.look is None else lc["memory"] * st.look + (1 - lc["memory"]) * s
+            st.look_t = t
+
     def flash_details(self) -> Dict[int, object]:
         """Last flash analysis per track ID (region, pulsing cells, signals). For debugging tools."""
         return {tid: st.last for tid, st in self._states.items() if st.last is not None}
@@ -197,7 +222,7 @@ class Pipeline:
             detections = [d for d in detections
                           if d.box[2] - d.box[0] >= small and d.box[3] - d.box[1] >= small]
         type_dets: Optional[List[Detection]] = None
-        if self.type_detector is not None:
+        if self.type_detector is not None and self.looks is None:
             every = cfg["detector"]["type_every"]
             if self._frame - self._last_type_frame >= every:
                 type_dets = [d for d in self.type_detector.detect(frame_bgr) if d.score >= cfg["detector"]["type_conf"]]
@@ -220,6 +245,7 @@ class Pipeline:
         result = FrameResult(frame=self._frame, t=t, width=width, height=height, devices=dict(self.devices))
         by_size = sorted(tracks, key=lambda tr: -(tr.box[2] - tr.box[0]) * (tr.box[3] - tr.box[1]))
         signals: Dict[int, Optional[np.ndarray]] = {}
+        analysed: List[Tuple[object, VehicleResult]] = []
         for rank, tr in enumerate(by_size):
             vehicle = VehicleResult(track_id=tr.id, box=tr.box, confidence=0.0, state=NONE,
                                     det_score=tr.score, reason="not analysed (too many vehicles)")
@@ -251,12 +277,29 @@ class Pipeline:
                 signals[tr.id] = flash.lamp_signal
                 if state != NONE:
                     vehicle.lightbar_box = flash.lightbar_box
+            analysed.append((tr, vehicle))
+        if self.looks is not None:
+            self._update_looks(frame_bgr, t, analysed)
+
+        for tr, vehicle in analysed:
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
             # building up in the background, invisible, until it is strong enough.
             fc = cfg["fusion"]
-            typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
+            blocked = False
+            if self.looks is not None:
+                lc = cfg["looks"]
+                look = self._states[tr.id].look if tr.id in self._states else None
+                typed = look is not None and look >= lc["min_score"]
+                blocked = look is not None and not typed and lc.get("block_ordinary", False)
+                if look is not None:
+                    vehicle.vehicle_type, vehicle.type_score = ("emergency" if typed else "ordinary"), look
+            else:
+                typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
             needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
+            if reported and blocked:
+                reported = False
+                vehicle.reason = "flashes, but looks like an ordinary vehicle (%.2f)" % vehicle.type_score
             if reported:
                 why_not = self._not_a_vehicle_ahead(vehicle, follow, width, height)
                 if why_not:

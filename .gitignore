@@ -24,3 +24,4 @@ runs/
 
 # Training data (download separately, see ai/train/)
 datasets/
+ai/models/clip_vitb32/

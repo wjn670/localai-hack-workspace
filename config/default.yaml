@@ -22,6 +22,7 @@ tracker:
   iou_match: 0.25         # minimum overlap to keep the same ID
   center_match: 0.6       # fallback for tiny boxes: centre distance / box size
   max_age_s: 1.0          # keep a lost track this long (flashing lights can blind the detector)
+  inherit_s: 0.0          # > 0: a new track on the spot of a track lost this recently takes over its state
   smooth: 0.6             # 0 = no smoothing, 1 = frozen box
 
 flash:
@@ -68,6 +69,11 @@ flash:
   max_hz: 13.0
   max_gap_s: 0.6          # no on/off change for this long = not flashing any more
   amber_dominance: 1.2    # flashing amber this much brighter than red/blue = turn signal, reject
+  amber_only_cancel: false   # true: amber cancels a vehicle only when no red/blue lamp flashes on it
+  amber_trusted_keep: false  # true: ...the same, but only for vehicles CLIP is sure about (looks.trust_score)
+  trusted_peak_min: null     # for those vehicles: a lower peak_min / v_min / s_min (daylight washes lamps out)
+  trusted_v_min: null
+  trusted_s_min: null
   max_lamp_drift: 0.6     # lit spot moving faster than this (region widths/s) is not this vehicle's lamp
   drift_min_span_s: 0.8   # ...measured over at least this long (several flash cycles, so left/right alternation averages out)
   # Crop stabilisation: move the region back by the box's wobble against the vehicle's own body
@@ -177,3 +183,9 @@ looks:
   min_box_px: 20          # smaller vehicles are not looked at (too few pixels): they need the strict certainty
   block_ordinary: true    # true: a vehicle that clearly looks ordinary is never reported; false: it only
                           # needs fusion.min_report_certainty_untyped, like an unrecognised vehicle today
+  fast_score: 0.0         # > 0: a flashing vehicle (SUSPECT too) CLIP is this sure about is reported from...
+  fast_certainty: 0.3     # ...this certainty, and its evidence counter fills...
+  fast_evidence_boost: 3.0 # ...this many times faster
+  trust_score: 0.0        # > 0: vehicles CLIP is this sure about use the flash.trusted_* settings
+  idle_every_s: 0.0       # > 0: also look at vehicles that do not flash, this often (costs CLIP time)...
+  idle_max: 4             # ...at most this many (the largest) per look

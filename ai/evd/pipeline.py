@@ -41,6 +41,7 @@ class _TrackState:
         self.types: Deque[Tuple[float, str, float, float]] = deque()  # (t, family, score, lights_on)
         self.look: Optional[float] = None  # does it look like an emergency vehicle (looks.py), smoothed
         self.look_t = -1e9
+        self.last_box = None  # for a new track on the same spot to take this state over (tracker.inherit_s)
 
 
 def _family(label: str) -> str:
@@ -77,6 +78,7 @@ class Pipeline:
         self._last_det_frame = -10 ** 9
         self._last_t: Optional[float] = None
         self._alert = False
+        self._ghosts: List[Tuple[object, "_TrackState", float]] = []  # lost tracks' states (tracker.inherit_s)
         # Vehicle lock (lock.py): None while switched off.
         self.lock = LockManager(self.cfg) if self.cfg.get("lock", {}).get("enabled", False) else None
 
@@ -179,6 +181,13 @@ class Pipeline:
         todo = [(tr, v) for tr, v in analysed
                 if v.state != NONE and tr.id in self._states and tr.box[3] - tr.box[1] >= lc["min_box_px"]
                 and t - self._states[tr.id].look_t >= lc["every_s"]]
+        if lc.get("idle_every_s", 0) > 0:
+            # Also the largest vehicles that do not flash (yet): a washed-out or amber-heavy beacon gets
+            # trusted settings (looks.trust_score) only once CLIP has seen the vehicle.
+            idle = [(tr, v) for tr, v in analysed
+                    if v.state == NONE and tr.id in self._states and tr.box[3] - tr.box[1] >= lc["min_box_px"]
+                    and t - self._states[tr.id].look_t >= lc["idle_every_s"]][:lc["idle_max"]]
+            todo += idle
         if not todo:
             return
         scores = self.looks.score(frame_bgr, [tr.box for tr, _ in todo])
@@ -238,8 +247,26 @@ class Pipeline:
 
         tracks = self.tracker.update(detections, t)
         alive = {tr.id for tr in tracks}
+        inherit_s = cfg["tracker"].get("inherit_s", 0.0)
         for gone in [tid for tid in self._states if tid not in alive]:
-            del self._states[gone]
+            st = self._states.pop(gone)
+            if inherit_s > 0 and st.last_box is not None:
+                self._ghosts.append((st.last_box, st, t + inherit_s))
+        if self._ghosts:
+            # A new track where a track was just lost (the tracker gave the same vehicle a new ID)
+            # takes over its flash history, evidence and CLIP look instead of starting from zero.
+            self._ghosts = [g for g in self._ghosts if g[2] >= t]
+            for tr in tracks:
+                if tr.id in self._states:
+                    continue
+                for g in self._ghosts:
+                    gx = g[0]
+                    centre = np.hypot((tr.box[0] + tr.box[2] - gx[0] - gx[2]) / 2.0,
+                                      (tr.box[1] + tr.box[3] - gx[1] - gx[3]) / 2.0) / max(gx[2] - gx[0], 1.0)
+                    if iou(tr.box, gx) >= 0.3 or centre <= 0.6:
+                        self._states[tr.id] = g[1]
+                        self._ghosts.remove(g)
+                        break
 
         brightness = float(frame_bgr[::8, ::8].max(axis=2).mean()) / 255.0
         result = FrameResult(frame=self._frame, t=t, width=width, height=height, devices=dict(self.devices))
@@ -252,6 +279,9 @@ class Pipeline:
             follow = None
             if rank < cfg["fusion"]["max_tracks"]:
                 st = self._states.setdefault(tr.id, _TrackState(cfg))
+                st.last_box = tr.box
+                if self.looks is not None and cfg["looks"].get("trust_score", 0) > 0:
+                    st.flash.trusted = st.look is not None and st.look >= cfg["looks"]["trust_score"]
                 flash = st.flash.update(frame_bgr, tr.box, t, brightness)
                 st.last = flash
                 if type_dets is not None:
@@ -281,11 +311,13 @@ class Pipeline:
         if self.looks is not None:
             self._update_looks(frame_bgr, t, [(tr, v) for tr, v, _ in analysed])
 
+        fast: set = set()  # CLIP is sure it is an emergency vehicle: its flashing needs less (looks.fast_score)
         for tr, vehicle, follow in analysed:
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
             # building up in the background, invisible, until it is strong enough.
             fc = cfg["fusion"]
             blocked = False
+            look = None
             if self.looks is not None:
                 lc = cfg["looks"]
                 look = self._states[tr.id].look if tr.id in self._states else None
@@ -297,6 +329,11 @@ class Pipeline:
                 typed = self.type_detector is None or vehicle.type_score >= fc["type_min_score"]
             needed = fc["min_report_certainty"] if typed else fc["min_report_certainty_untyped"]
             reported = vehicle.state in ACTIVE_STATES and vehicle.confidence >= needed
+            if self.looks is not None and cfg["looks"].get("fast_score", 0) > 0 and look is not None \
+                    and look >= cfg["looks"]["fast_score"] and vehicle.state != NONE:
+                fast.add(tr.id)
+                if vehicle.confidence >= cfg["looks"]["fast_certainty"]:
+                    reported = True
             if reported and blocked:
                 reported = False
                 vehicle.reason = "flashes, but looks like an ordinary vehicle (%.2f)" % vehicle.type_score
@@ -311,6 +348,8 @@ class Pipeline:
         passed = {v.track_id for v in result.vehicles}  # through the report gate this frame
         flashes = {tid: self._states[tid].last for tid in signals}  # analysed in this frame
         divs = self.lock.divisors(result.vehicles + result.candidates, flashes) if self.lock is not None else {}
+        for tid in fast:
+            divs[tid] = min(divs.get(tid, 1.0), 1.0 / cfg["looks"]["fast_evidence_boost"])
         if cfg["fusion"].get("evidence_counter", False):
             self._apply_evidence(result, dt, divs)
         if self.lock is not None:

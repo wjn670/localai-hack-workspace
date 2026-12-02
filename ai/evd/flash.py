@@ -129,6 +129,12 @@ class FlashAnalyzer:
 
     def __init__(self, cfg: dict, alternation_bonus: float = 0.15):
         self.c = cfg
+        self._base = cfg
+        # Settings for a vehicle the pipeline trusts (CLIP is sure it is an emergency vehicle):
+        # trusted_<key> in the config replaces <key> (e.g. trusted_peak_min: dimmer lamps count in daylight).
+        self._trusted_cfg = dict(cfg, **{k[len("trusted_"):]: v for k, v in cfg.items()
+                                         if k.startswith("trusted_") and v is not None})
+        self.trusted = False  # set by the pipeline before update()
         self.alternation_bonus = alternation_bonus
         self.grid_w, self.grid_h = int(cfg["grid"][0]), int(cfg["grid"][1])
         self._t: Deque[float] = deque()
@@ -377,6 +383,7 @@ class FlashAnalyzer:
 
     # ------------------------------------------------------------------ update
     def update(self, frame_bgr: np.ndarray, box: Box, t: float, global_brightness: float) -> FlashFeatures:
+        self.c = self._trusted_cfg if self.trusted else self._base
         c = self.c
         f = FlashFeatures()
         roi = self._roi(box, frame_bgr.shape)
@@ -457,7 +464,11 @@ class FlashAnalyzer:
         # Turn signals, hazards, work beacons: amber lamps flashing, brighter than any red/blue lamp.
         amber_peak = float(np.where(amber_cells.flashing | amber_cells.started, amber_cells.peak, 0.0).max())
         colour_peak = float(np.where(candidates, cells.peak, 0.0).max())
-        if amber_peak > 0 and amber_peak >= c["amber_dominance"] * colour_peak:
+        # ...unless red/blue lamps flash too and either every vehicle keeps them (`amber_only_cancel`) or
+        # this one is trusted (`amber_trusted_keep`): US fire trucks and German vehicles carry amber too.
+        keep_colour = candidates.any() and (c.get("amber_only_cancel", False) or
+                                            (self.trusted and c.get("amber_trusted_keep", False)))
+        if amber_peak > 0 and amber_peak >= c["amber_dominance"] * colour_peak and not keep_colour:
             f.amber = True
             f.reason = "amber blinker (turn signal, hazard or work beacon)"
             return f

@@ -71,12 +71,27 @@ run_one() {
     "$(yes_no clip true false)" "$(yes_no lock true false)" > "$settings"
   export EVD_OVERLAY="suspect=$(yes_no suspect 1 0),idle=$(yes_no idle 1 0),lightbar=$(yes_no lightbar 1 0)"
   echo "=== $clip  [$2] ==="
-  mkdir -p "$out"
-  rm -f "$out/$clip.mp4"
-  if ! EVD_CONFIG="$settings" ./run.sh "$video" "$out" > "$out.log" 2>&1 || [ ! -f "$out/$clip.mp4" ]; then
-    echo "   failed, see $out.log"
-    has_window && zenity --error --text="Run failed, see $out.log" 2>/dev/null
-    return
+  # Same video, switches and code as last time: play the saved result, no new run.
+  local key="$(git rev-parse --short HEAD) $2 $(stat -c %s "$video")"
+  if [ -f "$out/$clip.mp4" ] && [ "$(cat "$out/key" 2>/dev/null)" = "$key" ]; then
+    echo "   same as last time: playing the saved result"
+  else
+    mkdir -p "$out"
+    rm -f "$out/$clip.mp4" "$out/$clip.debug.jsonl" "$out/key"
+    EVD_CONFIG="$settings" ./run.sh "$video" "$out" > "$out.log" 2>&1 &
+    local pid=$!
+    while kill -0 "$pid" 2>/dev/null; do  # progress: frames written so far
+      printf "   working... %s frames" "$(wc -l < "$out/$clip.debug.jsonl" 2>/dev/null || echo 0)"
+      sleep 1
+    done
+    wait "$pid"; local status=$?
+    printf "%40s" ""
+    if [ $status -ne 0 ] || [ ! -f "$out/$clip.mp4" ]; then
+      echo "   failed, see $out.log"
+      has_window && zenity --error --text="Run failed, see $out.log" 2>/dev/null
+      return
+    fi
+    echo "$key" > "$out/key"
   fi
   python3 - "$out/$clip.debug.jsonl" <<'EOF'
 import json, sys

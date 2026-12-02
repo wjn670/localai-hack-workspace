@@ -106,8 +106,8 @@ class Overlay:
                 detail += " | LOCKED"
             if v.flash_hz > 0:
                 detail += " | %.1f Hz %s" % (v.flash_hz, "/".join(v.colors))
-            if v.motion != "unknown":
-                detail += " | " + v.motion
+            # Motion (approaching / stationary / receding) is relative to our own car, so it misleads
+            # on screen; it stays in the debug JSON only.
             self._vehicle(frame, v, RED, detail, k, thick)
 
         if res.emergency_active:

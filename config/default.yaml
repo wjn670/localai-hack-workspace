@@ -77,6 +77,14 @@ flash:
   stabilize_decay: 0.0     # the summed shift fades by this per frame, so matching errors don't pile up
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
+  # Lightbar box: "cells" = outline of the flashing grid cells (also takes in the beacon's glow and its
+  # reflections on glass: ~0.35 of the vehicle tall); "cores" = the lamps themselves (flash._lamp_cores)
+  lightbar_mode: cores   # real clips: height 0.26 -> 0.09 of the vehicle (bar is 0.05-0.10), alerts identical
+  lightbar_map: [96, 48]  # finer map for "cores" (width, height over the region), max-pooled, not widened
+  lightbar_core_rel: 0.7  # a lamp core swings at least this share of the strongest swing
+  lightbar_min_spot: 0.15 # spots weaker than this share of the strongest are left out
+  lightbar_band: 0.12     # spots whose centre is this close in height (share of the vehicle) form one bar
+  lightbar_side_rel: 0.3  # in the bar's rows, lamps swinging this share of the strongest extend it sideways
 
 fusion:
   min_report_certainty: 0.5 # alert (JSON + screen) from this certainty up, for a recognised emergency vehicle

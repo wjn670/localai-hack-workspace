@@ -1,45 +1,51 @@
-# Scenariusz mówiony (~3 minuty) — PULSE
+# Notatki prelegenta
 
-Otwórz [index.html](index.html) w dowolnej przeglądarce (Chrome / Edge / Firefox).
-- `←` / `→` / `Spacja` — zmiana slajdu
-- `F` — pełny ekran na projektor
-- `N` — włącza/wyłącza podpowiedź mówcy na dole ekranu (wyłącz przed projektorem!)
+Te same notatki są w prezentacji: klawisz `N` pokazuje je pod slajdem. Plik jest wygenerowany z `index.html`.
 
-> **Przed wyjściem na scenę:** w pliku `pitch/deck/index.html` na **Slajdzie 5** zamień myślniki `-` w obu tabelkach na realne liczby z `eval/score.py` (zbiór `test`) i `demo.sh` (laptop Intela).
+Sterowanie: strzałki lub spacja = dalej, `F` = pełny ekran, `N` = notatki. Slajdy zapasowe są za ostatnim slajdem, tylko na pytania.
 
----
+Łącznie ok. 5 minut (z demo).
 
-## Slajd 1 — Hook (~20 s)
-> „Większość zespołów dzisiaj uczy YOLO rozpoznawać karetkę na pojedynczej klatce. Problem? Zaparkowana karetka z wyłączonymi światłami to **nie** jest alarm. A nieoznakowany radiowóz na sygnale — **jest**. Różnica jest w **czasie**, nie na zdjęciu. Dlatego zbudowaliśmy **Pulse** — system wykrywania aktywnych pojazdów uprzywilejowanych w 100% lokalnie na Intel Core Ultra.”
+## 1. Karetka na zdjęciu to jeszcze nie alarm.
 
-## Slajd 2 — Demo na żywo (~60–90 s)
-*(Przełącz na wideo / `./run.sh`, miej pod ręką nagrany backup)*
-> „Zobaczmy, jak system myśli na prawdziwym nagraniu. Zwróćcie uwagę na cztery rzeczy:
-> 1. Karetka przechodzi płynnie ze stanu `SUSPECT` w `CONFIRMED` — widzimy rosnącą pewność i zmierzoną częstotliwość błysków w Hz oraz wykres pulsu w rogu.
-> 2. Cyjanowa ramka `LIGHTBAR` obejmuje samą belkę świetlną — i co ciekawe, nie mamy do niej osobnego detektora.
-> 3. System podaje kierunek ruchu: `approaching` oznacza zieloną falę na skrzyżowaniu, `stationary` ostrzeżenie o wypadku, a `receding` powrót do normalnego ruchu.
-> 4. Zobaczcie BMW przed nami — ma włączone czerwone światła STOP i zero fałszywego alarmu. Wszystko leci lokalnie w czasie rzeczywistym na DL Streamerze i OpenVINO.”
+(ok. 20 s) Zacznij spokojnie, bez wstępu o zespole. „Wykrycie karetki na zdjęciu jest łatwe. Problem w tym, że karetka stojąca bez świateł to nie jest alarm, a nieoznakowany radiowóz z włączonym kogutem już tak. Tę różnicę widać dopiero w czasie, a nie na pojedynczej klatce. Dlatego zbudowaliśmy Pulse.”
 
-## Slajd 3 — Pod maską: puls światła (~30 s)
-> „Jak to działa? YOLO11n w 960 px INT8 mówi nam tylko **gdzie są pojazdy**. Dla każdego auta wycinamy okolice dachu w siatce 24×12 i obserwujemy ją w oknie 1.2 sekundy na prawdziwych timestampach.
-> Spójrzcie na wykres w prawym dolnym rogu: niebieski kogut spada o 90% między błyskami w rytmie 2.5 Hz. Stałe czerwone światło stopu nie spada — więc od razu odpada. To działa na dowolnym FPS i w każdym kraju: niebieskie w Polsce, czerwono-niebiesko-białe w USA.”
+## 2. Różnica nie jest w wyglądzie, tylko w czasie.
 
-## Slajd 4 — Fuzja, lightbar i Intel Core Ultra (~30 s)
-> „Gdy pojazd miga, dokładniejsza siatka 96×48 wyłapuje same rdzenie lamp — stąd ciasny `lightbar_box_2d` bez poświaty. Licznik dowodów pilnuje, żeby alarm nie mrugał, a filtr odbić sprawdza, czy światło jedzie razem z autem.
-> Całość rozłożyliśmy na cały układ Intel Core Ultra: **iGPU** robi dekodowanie, YOLO11n INT8 i H.264, **NPU** ocenia wygląd pojazdu (obniżając próg dla rozpoznanych karetek, ale nie blokując nieoznakowanej policji), a **CPU** liczy nasz puls w `gvapython`.”
+(ok. 30 s) „Nie uczyliśmy sieci rozpoznawać karetek na zdjęciach. Pytamy o coś innego: czy na tym pojeździe coś miga jak kogut? Kogut zapala się i gaśnie kilka razy na sekundę i wtedy prawie całkiem ciemnieje. Kierunkowskaz miga wolniej i na pomarańczowo, światło stopu w ogóle nie gaśnie, a reklama nie jest przyczepiona do auta. Te różnice da się zmierzyć.”
 
-## Slajd 5 — „Próbowaliśmy go zepsuć” + liczby (~45 s)
-> „Nie zgadywaliśmy, co działa. Zebraliśmy realne nagrania z ponad 7 krajów — dzień, noc, deszcz i trudne pułapki: kierunkowskazy, światła stopu, odbicia w szybie, karetki bez świateł.
-> Na zbiorze roboczym `tune` ręcznie oceniliśmy ponad 1 200 alertów. Okazało się, że większość błędów to odbicia w szybie — zrobiliśmy na to osobny filtr, a pomysły, które w testach A/B psuły wynik, bezlitośnie wywaliliśmy.
-> Liczby po prawej są w 100% uczciwe — pochodzą z zablokowanego zbioru `test`, którego algorytm nigdy nie widział, oraz z naszego benchmarku na laptopie Intela.” *(przeczytaj 2–3 najważniejsze liczby z tabelek)*
+## 3. Demo na żywo
 
-## Slajd 6 — Domknięcie (~15 s)
-> „Zwykła kamera na skrzyżowaniu, zero bajtów w chmurze, pełna prywatność i działanie offline — wszystko lokalnie na Intel Core Ultra. Dziękujemy, chętnie odpowiemy na pytania!”
+(60–90 s) Najważniejsza część. Uruchom ./run.sh na laptopie Intela albo nagranie zapasowe. Prowadź wzrok jury po kolei: 1) karetka najpierw pojawia się jako podejrzana, potem dostaje czerwoną ramkę z pewnością i częstotliwością błysków, 2) turkusowa ramka obejmuje samą belkę świetlną na dachu: to dodatkowy wynik, o który prosi regulamin, 3) samochody obok, z włączonymi światłami stopu, nie dostają żadnej ramki, 4) w prawym górnym rogu widać, z jaką prędkością liczy cały pipeline. Nie mów o kierunku ruchu: nie pokazujemy go już na nagraniu.
 
----
+## 4. Sieć mówi, gdzie patrzeć. O alarmie decyduje puls.
 
-## Slajdy 7–9 — Backup na Q&A
-Nie pokazuj ich w głównej części — przeskocz na nie dopiero, gdy jury zapyta o:
-- **Slajd 7:** szczegóły detektora YOLO11n 960 px INT8,
-- **Slajd 8:** tracking i zasłonięcie pojazdu (`IouTracker`),
-- **Slajd 9:** rolę NPU (`ev_v6` / OpenCLIP) i nieoznakowaną policję.
+(ok. 40 s) „Sieć YOLO mówi nam tylko, gdzie są pojazdy. O alarmie decyduje nasza analiza w czasie. Górną część każdego pojazdu dzielimy na siatkę 24 na 12 pól i obserwujemy ją przez ostatnie 1,2 sekundy. Pole liczy się jako błysk dopiero wtedy, gdy przejdzie wszystkie testy z prawej. Na wykresie widać niebieski kogut: spada prawie do zera kilka razy na sekundę. Z tych samych pikseli wyznaczamy ramkę belki świetlnej, bez osobnej sieci.”
+
+## 5. Lokalny model wizyjno-językowy sprawdza, czy migający pojazd wygląda na uprzywilejowany.
+
+(ok. 30 s) „W dzień połysk lakieru i cienie drzew też potrafią migać na niebiesko. Dlatego dodaliśmy drugą opinię: lokalny model wizyjno-językowy CLIP, uruchomiony na NPU. Gdy coś miga, pytamy go, czy pojazd wygląda jak karetka, wóz strażacki albo radiowóz. Model jest gotowy, niczego go nie uczyliśmy. Na naszych nagraniach odciął około połowy fałszywych alarmów, a w dzień około 60%.”
+
+## 6. Każda część układu robi to, w czym jest najlepsza.
+
+(ok. 30 s) „Cały pipeline działa w Intel DL Streamer, a każdy model w OpenVINO. Każda część układu ma swoje zadanie: zintegrowana grafika dekoduje wideo, znajduje pojazdy i koduje wynik, NPU uruchamia model wizyjny, procesor śledzi pojazdy i analizuje błyski. Na laptopie organizatorów osiągamy od 31 do 46 klatek na sekundę, czyli więcej niż prędkość samego nagrania.”
+
+## 7. Każdą zmianę mierzyliśmy, zanim ją zostawiliśmy.
+
+(ok. 40 s) „Każdą zmianę mierzyliśmy, zanim ją zostawiliśmy. Członkowie zespołu ręcznie ocenili ponad tysiąc pojazdów z alarmami na nagraniach z kilku krajów, a my porównywaliśmy z tym każdą wersję. Rzeczy, które wyglądały dobrze w teorii, ale pogarszały wynik, wyrzuciliśmy.” Jeśli przed prezentacją zostanie uruchomiony zbiór testowy (12 nagrań, nigdy nie używanych do strojenia), dopisz jego wynik ustnie albo podmień liczby w tabeli.
+
+## 8. Zielona fala dla karetki na każdym skrzyżowaniu, bez chmury.
+
+(ok. 20 s) „Pulse może działać na każdym skrzyżowaniu na zwykłej kamerze i laptopie. Obraz nie wychodzi z urządzenia, więc nie ma problemu z prywatnością ani z kosztami chmury, a system działa też bez internetu. Kolejne kroki to dźwięk syreny i ruch pojazdu względem otoczenia. Dziękujemy.”
+
+## Zapasowy: wykrywanie pojazdów
+
+Zapasowy, na pytanie o wykrywanie pojazdów: gotowy YOLO11n trenowany na zbiorze COCO, w rozdzielczości 960 px (znajduje około dwa razy więcej dalekich pojazdów niż 640 px), skwantowany do INT8 i uruchamiany na zintegrowanej grafice przez gvadetect.
+
+## Zapasowy: śledzenie
+
+Zapasowy, na pytanie o śledzenie i zasłonięcia: każdy pojazd dostaje stały numer (łączenie po nakładaniu się ramek albo po odległości środków dla małych ramek). Gdy błysk na chwilę oślepi detektor, ślad trwa jeszcze do sekundy, więc historia błysków się nie gubi.
+
+## Zapasowy: format wyniku
+
+Zapasowy, na pytanie o format wyniku: jedna linia JSON na każdą klatkę, dokładnie w formacie z regulaminu, plus ramka belki świetlnej jako zadanie dodatkowe. Gdy alarmu nie ma, lista pojazdów jest pusta.

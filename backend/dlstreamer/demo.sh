@@ -7,8 +7,8 @@
 #
 # 1. the jury run: ./run.sh exactly as the jury would start it (DL Streamer, detector on the iGPU)
 #    -> annotated MP4 + spec JSONL, checked against the contract (one line per frame, right keys)
-# 2. speed: the same video through the DL Streamer pipeline with the detector on CPU, GPU and NPU,
-#    and (if the CLIP model is here) GPU + CLIP on the NPU
+# 2. speed: the same video through the DL Streamer pipeline with the detector on CPU, GPU and NPU
+#    (CLIP check on the NPU, as configured), and GPU without the CLIP check for comparison
 # 3. a table: frames, processing FPS, real-time factor, alert frames, devices
 # Report: outputs/demo/<logic>/report.txt. A clip name not in data/clips/ is fetched from the share.
 set -uo pipefail
@@ -36,6 +36,8 @@ LOGIC="$(git rev-parse --short HEAD)"
 OUT="outputs/demo/$LOGIC"
 mkdir -p "$OUT"
 echo "logic $LOGIC ($(git rev-parse --abbrev-ref HEAD)), video $VIDEO"
+# The CLIP check (looks.enabled, on by default) needs its model; without it the runs go on without CLIP.
+python3 backend/dlstreamer/fetch_clip_model.py || echo "WARNING: no CLIP model, the runs below are WITHOUT the CLIP check"
 
 timed() {  # timed <name> <command...>: runs it, keeps its log and wall time
   local name="$1"; shift
@@ -60,15 +62,11 @@ for dev in CPU GPU NPU; do
     bash backend/dlstreamer/docker.sh bash backend/dlstreamer/pipeline.sh "/input/$(basename "$VIDEO")" /output
   RUNS+=("$dev")
 done
-if [ -f ai/models/clip_vitb32/clip_image.xml ]; then
-  echo "   detector on GPU + CLIP on NPU"
-  timed GPU_CLIP env EVD_DEVICE=GPU EVD_CONFIG=backend/dlstreamer/clip_gate.yaml \
-    EVD_INPUT_DIR="$(dirname "$VIDEO")" EVD_OUTPUT_DIR="$ROOT/$OUT/GPU_CLIP" \
-    bash backend/dlstreamer/docker.sh bash backend/dlstreamer/pipeline.sh "/input/$(basename "$VIDEO")" /output
-  RUNS+=(GPU_CLIP)
-else
-  echo "   (no CLIP model here: python3 backend/dlstreamer/fetch_clip_model.py adds the GPU + CLIP row)"
-fi
+echo "   detector on GPU, without the CLIP check"
+timed GPU_noCLIP env EVD_DEVICE=GPU EVD_CONFIG=backend/dlstreamer/no_clip.yaml \
+  EVD_INPUT_DIR="$(dirname "$VIDEO")" EVD_OUTPUT_DIR="$ROOT/$OUT/GPU_noCLIP" \
+  bash backend/dlstreamer/docker.sh bash backend/dlstreamer/pipeline.sh "/input/$(basename "$VIDEO")" /output
+RUNS+=(GPU_noCLIP)
 
 echo "=== 3/3 results ==="
 python3 - "$OUT" "$CLIP" "${RUNS[@]}" <<'EOF' | tee "$OUT/report.txt"

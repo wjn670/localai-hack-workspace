@@ -1,0 +1,4 @@
+# Today's config without the CLIP check (looks.py), to show what it costs and gives:
+#   used by demo.sh for its "GPU_noCLIP" row
+looks:
+  enabled: false

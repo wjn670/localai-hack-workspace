@@ -25,7 +25,7 @@ def test_crop_adds_margin_and_stays_in_frame():
 
 
 def test_switched_off_or_missing_model_means_no_looks():
-    assert LooksModel.load(load_config()) is None  # off by default
+    assert LooksModel.load(load_config(overrides={"looks": {"enabled": False}})) is None  # switched off
     cfg = load_config(overrides={"looks": {"enabled": True, "model": "ai/models/nope.xml"}})
     assert LooksModel.load(cfg) is None
     assert Pipeline(cfg).looks is None

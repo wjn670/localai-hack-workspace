@@ -7,3 +7,5 @@ fusion:
   max_box_width: 9
 lock:
   enabled: false
+looks:
+  enabled: false

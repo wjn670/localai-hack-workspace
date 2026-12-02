@@ -1,5 +1,0 @@
-# Today's config with A's CLIP check as a gate (ai/evd/looks.py): a flashing vehicle that clearly
-# looks ordinary is never reported. Used by backend/dlstreamer/clip_lock.sh (and check.sh <this file>).
-looks:
-  enabled: true
-  block_ordinary: true

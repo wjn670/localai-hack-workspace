@@ -8,7 +8,7 @@
 #   EVD_SKIP_BEFORE=1 bash backend/dlstreamer/check.sh ...                # without the "before" run
 #
 # Pulls the newest code, runs the DL Streamer pipeline (iGPU) twice per clip: "before" with the
-# review-mark changes undone (before.yaml) and "after" with today's config, then scores both against
+# review-mark changes and the CLIP check undone (before.yaml) and "after" with today's config, then scores both against
 # C's and D's marks (backend/check_marks.py): real vehicles kept, false alerts left, FPS.
 # Missing videos are downloaded from the team share (link in .env, asked once).
 # Results: outputs/check/<logic>/{before,after}/ and report.txt; runs already done are skipped.
@@ -31,6 +31,8 @@ RUNS=(before after)
 
 git pull --ff-only -q || echo "git pull failed: testing the code that is here"
 git fetch -q origin backend
+# The CLIP check (looks.enabled, on by default) needs its model; without it "after" runs without CLIP.
+python3 backend/dlstreamer/fetch_clip_model.py || echo "WARNING: no CLIP model, runs are WITHOUT the CLIP check"
 LOGIC="$(git rev-parse --short HEAD)"
 OUT="outputs/check/$LOGIC"
 mkdir -p "$OUT/marks" data/clips

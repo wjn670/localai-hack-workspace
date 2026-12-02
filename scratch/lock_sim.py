@@ -3,7 +3,8 @@
 A vehicle LOCKS once its certainty stayed >= --in for --in-s seconds (short dips only pause the
 count, a dip longer than --gap-s resets it). A locked vehicle is reported while it is seen and its
 certainty stays above --keep; it unlocks after --release-s below --keep, or when its track is gone
-(no alert in the air). Everything the run already reported stays reported.
+(no alert in the air). Everything the run already reported stays reported; the pipeline's hard rules
+(HARD: looks like an ordinary vehicle, bonnet, windscreen, building) always win over the lock.
 
     python scratch/lock_sim.py <run folder> <out root> in=0.8,in_s=1.5 in=0.6,in_s=2.0,keep=0.2 ...
     python backend/check_marks.py <run folder> <out root>/<variant> ...
@@ -16,6 +17,10 @@ import sys
 from pathlib import Path
 
 DEFAULTS = {"in": 0.8, "in_s": 1.5, "gap_s": 0.3, "keep": 0.3, "release_s": 1.0}
+# Hard rules of the pipeline (looks gate, bonnet, windscreen, building): a vehicle they reject in a
+# frame never counts towards a lock and is never reported by it in that frame.
+HARD = ("flashes, but looks like an ordinary", "box wider than", "flashing light low in the frame",
+        "flashing light stays put", "huge box")
 
 
 def simulate(lines, p):
@@ -32,7 +37,8 @@ def simulate(lines, p):
         reported = {v["track_id"] for v in d["vehicles"]}
         for tid, v in present.items():
             s = state.setdefault(tid, {"acc": 0.0, "below": 0.0, "locked": False, "last_hi_t": -1e9})
-            c = v["confidence"]
+            hard = str(v.get("reason", "")).startswith(HARD)
+            c = 0.0 if hard else v["confidence"]
             if c >= p["in"]:
                 s["acc"] += dt
                 s["last_hi_t"] = t
@@ -44,7 +50,7 @@ def simulate(lines, p):
                 s["below"] = s["below"] + dt if c < p["keep"] else 0.0
                 if s["below"] >= p["release_s"]:
                     s.update(locked=False, acc=0.0, below=0.0)
-            if s["locked"] and tid not in reported:
+            if s["locked"] and not hard and tid not in reported:
                 d["candidates"] = [x for x in d["candidates"] if x["track_id"] != tid]
                 v["locked"] = True
                 d["vehicles"].append(v)
@@ -69,7 +75,7 @@ def main():
             spec_file = f.with_name(f.name.replace(".debug.jsonl", ".jsonl"))
             if spec_file.is_file():
                 shutil.copy(spec_file, dest / spec_file.name)
-        print(dest)
+        print(dest.as_posix())
 
 
 if __name__ == "__main__":

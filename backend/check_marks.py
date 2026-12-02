@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Is a new version better? Scores runs against C's and D's review marks and A's vehicle truth.
 
-    python backend/check_marks.py <baseline run folder> <new run folder> [...] [--marks <folder>]
+    python backend/check_marks.py <baseline run folder> <new run folder> [...] [--marks <folder>] [--against <run name>]
 
 A run folder holds <clip>.debug.jsonl (any runner: run_dev, DL Streamer, replay). The marks
 (results/feedback/ on origin/backend) store boxes, so they are matched by box overlap and stay
@@ -90,6 +90,11 @@ def main() -> int:
         at = args.index("--marks")
         folder = Path(args[at + 1])
         del args[at:at + 2]
+    against = None  # --against <run name>: every later row gets its own verdict against that row
+    if "--against" in args:
+        at = args.index("--against")
+        against = args[at + 1]
+        del args[at:at + 2]
     runs = [Path(p) for p in args]
     if not runs:
         print(__doc__)
@@ -110,14 +115,23 @@ def main() -> int:
             100 * s["caught"], 100 * s["wrong_car"], s["false_alarm_s_per_h"], s["f1"], s["fps"]))
         if s["lost"]:
             print("   lost: %s" % ", ".join(sorted(set(s["lost"]))))
-    if len(results) > 1:
+    def better(old: dict, new: dict) -> bool:
+        return (len(new["lost"]) <= len(old["lost"]) and new["false_alarm_s_per_h"] < old["false_alarm_s_per_h"]
+                and new["caught"] >= old["caught"] - 0.05)
+
+    rule = "  (needs: no more lost vehicles, fewer false alarms, caught at most 5 points lower)"
+    names = [r.name for r in runs]
+    if against is not None and against in names:
+        ref = names.index(against)
+        print()
+        for i in range(ref + 1, len(runs)):
+            good = better(results[ref], results[i])
+            print("%s: %s vs %s" % ("BETTER" if good else "NOT BETTER", names[i], against) + ("" if good else rule))
+    elif len(results) > 1:
         # The verdict compares the last two rows (before and after on the SAME clips). The first row
         # can be an earlier check on other clips, shown for reference only.
-        old, new = results[-2], results[-1]
-        good = (len(new["lost"]) <= len(old["lost"]) and new["false_alarm_s_per_h"] < old["false_alarm_s_per_h"]
-                and new["caught"] >= old["caught"] - 0.05)
-        print("\n%s: %s" % ("BETTER" if good else "NOT BETTER", runs[-1].name) +
-              ("" if good else "  (needs: no more lost vehicles, fewer false alarms, caught at most 5 points lower)"))
+        good = better(results[-2], results[-1])
+        print("\n%s: %s" % ("BETTER" if good else "NOT BETTER", runs[-1].name) + ("" if good else rule))
     return 0
 
 

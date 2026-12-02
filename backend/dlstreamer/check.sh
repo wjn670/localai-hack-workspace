@@ -5,6 +5,7 @@
 #   bash backend/dlstreamer/check.sh 3     # only the first 3 clips (a quick look)
 #   bash backend/dlstreamer/check.sh backend/dlstreamer/lock_on.yaml      # also a third run with
 #                                          # these settings on top of today's config, judged against "after"
+#   EVD_SKIP_BEFORE=1 bash backend/dlstreamer/check.sh ...                # without the "before" run
 #
 # Pulls the newest code, runs the DL Streamer pipeline (iGPU) twice per clip: "before" with the
 # review-mark changes undone (before.yaml) and "after" with today's config, then scores both against
@@ -25,6 +26,7 @@ for arg in "$@"; do
   esac
 done
 RUNS=(before after)
+[ "${EVD_SKIP_BEFORE:-0}" = 1 ] && RUNS=(after)  # EVD_SKIP_BEFORE=1: no "before" run (saves a third of the time)
 [ -n "$EXTRA" ] && RUNS+=("after_$(basename "$EXTRA" .yaml)")
 
 git pull --ff-only -q || echo "git pull failed: testing the code that is here"

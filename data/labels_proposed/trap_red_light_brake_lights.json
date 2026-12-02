@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:05:20.929Z",
+  "source": "gemini, unconfirmed",
+  "clip": "trap_red_light_brake_lights",
+  "video_file": "trap_red_light_brake_lights.mp4",
+  "split": "tune",
+  "fps": 29.97,
+  "frame_count": 395,
+  "duration_s": 13.1798,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": true,
+  "events": [],
+  "no_event_kind": "trap-traffic-light"
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:03:53.455Z",
+  "source": "gemini, unconfirmed",
+  "clip": "de_rettungsgasse762_0108",
+  "video_file": "de_rettungsgasse762_0108.mp4",
+  "split": "tune",
+  "fps": 29.97,
+  "frame_count": 927,
+  "duration_s": 30.9309,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.3,
+      "end_s": 0.6,
+      "start_frame": 9,
+      "end_frame": 18,
+      "notes": "ambulance, near, day"
+    }
+  ]
+}

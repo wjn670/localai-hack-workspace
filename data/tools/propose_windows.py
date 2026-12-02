@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import ROOT, load_env, locked_test_clips, probe_video  # noqa: E402
 
 GEMINI_API = "https://generativelanguage.googleapis.com"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 ALLOWED_NO_EVENT_KINDS = {
     "trap-billboard", "trap-turn-signal", "trap-brake",
@@ -183,12 +183,23 @@ def query_gemini(file_uri: str, model: str, api_key: str) -> Dict[str, Any]:
         json.dump(body, tf)
         req_path = Path(tf.name)
     try:
-        proc = _curl([
-            "-X", "POST",
-            f"{GEMINI_API}/v1beta/models/{model}:generateContent?key={api_key}",
-            "-H", "Content-Type: application/json",
-            "-d", f"@{req_path}",
-        ], timeout=180)
+        proc = None
+        for attempt in range(4):
+            proc = _curl([
+                "-X", "POST",
+                f"{GEMINI_API}/v1beta/models/{model}:generateContent?key={api_key}",
+                "-H", "Content-Type: application/json",
+                "-d", f"@{req_path}",
+            ], timeout=180)
+            if proc.returncode == 0:
+                break
+            err_txt = proc.stdout + proc.stderr
+            if any(code in err_txt for code in ('"code": 503', '"code": 429', "error: 503", "error: 429")) and attempt < 3:
+                wait = 4 * (2 ** attempt)
+                print(f"  transient 429/503 from {model}, retrying in {wait}s ...", flush=True)
+                time.sleep(wait)
+                continue
+            break
     finally:
         req_path.unlink(missing_ok=True)
 
@@ -352,7 +363,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 summary.append((clip, "no_event", "-", doc.get("no_event_kind", "other")))
         except Exception as exc:
             errors += 1
-            summary.append((clip, "ERROR", "-", str(exc)[:70]))
+            print(f"  ERROR on {clip}: {exc}", file=sys.stderr)
+            summary.append((clip, "ERROR", "-", str(exc).replace("\n", " ")[:70]))
         finally:
             if remote_name:
                 delete_remote_file(remote_name, api_key)

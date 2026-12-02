@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-02T00:04:31.758Z",
+  "source": "gemini, unconfirmed",
+  "clip": "pl_policja_kia_roadside",
+  "video_file": "pl_policja_kia_roadside.mp4",
+  "split": "tune",
+  "fps": 29.97,
+  "frame_count": 649,
+  "duration_s": 21.655,
+  "fps_source": "ffprobe",
+  "variable_frame_rate": false,
+  "no_event": false,
+  "events": [
+    {
+      "kind": "active",
+      "start_s": 0.5,
+      "end_s": 19.3,
+      "start_frame": 15,
+      "end_frame": 578,
+      "notes": "police, near, day"
+    }
+  ]
+}

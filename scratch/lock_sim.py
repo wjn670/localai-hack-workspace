@@ -6,6 +6,11 @@ certainty stays above --keep; it unlocks after --release-s below --keep, or when
 (no alert in the air). Everything the run already reported stays reported; the pipeline's hard rules
 (HARD: looks like an ordinary vehicle, bonnet, windscreen, building) always win over the lock.
 
+clip_mem=S (CLIP memory): a vehicle the CLIP check called an emergency vehicle within the last S
+seconds is not blocked when it looks ordinary for a moment (small, far, blurred); it is reported
+as the pipeline would have without the CLIP block. in=1.1 switches the certainty lock off, so
+`in=1.1,clip_mem=1e9` measures the CLIP memory alone.
+
     python scratch/lock_sim.py <run folder> <out root> in=0.8,in_s=1.5 in=0.6,in_s=2.0,keep=0.2 ...
     python backend/check_marks.py <run folder> <out root>/<variant> ...
 
@@ -16,7 +21,8 @@ import shutil
 import sys
 from pathlib import Path
 
-DEFAULTS = {"in": 0.8, "in_s": 1.5, "gap_s": 0.3, "keep": 0.3, "release_s": 1.0}
+DEFAULTS = {"in": 0.8, "in_s": 1.5, "gap_s": 0.3, "keep": 0.3, "release_s": 1.0, "clip_mem": 0.0}
+CLIP_BLOCK = "flashes, but looks like an ordinary"
 # Hard rules of the pipeline (looks gate, bonnet, windscreen, building): a vehicle they reject in a
 # frame never counts towards a lock and is never reported by it in that frame.
 HARD = ("flashes, but looks like an ordinary", "box wider than", "flashing light low in the frame",
@@ -36,8 +42,17 @@ def simulate(lines, p):
             del state[tid]  # track gone: no alert in the air
         reported = {v["track_id"] for v in d["vehicles"]}
         for tid, v in present.items():
-            s = state.setdefault(tid, {"acc": 0.0, "below": 0.0, "locked": False, "last_hi_t": -1e9})
-            hard = str(v.get("reason", "")).startswith(HARD)
+            s = state.setdefault(tid, {"acc": 0.0, "below": 0.0, "locked": False, "last_hi_t": -1e9, "ev_t": -1e9})
+            if v.get("vehicle_type") == "emergency":
+                s["ev_t"] = t  # the CLIP check saw an emergency vehicle
+            reason = str(v.get("reason", ""))
+            remembered = reason.startswith(CLIP_BLOCK) and t - s["ev_t"] <= p["clip_mem"]
+            hard = reason.startswith(HARD) and not remembered
+            if remembered and tid not in reported:  # unblocked: reported as without the CLIP block
+                d["candidates"] = [x for x in d["candidates"] if x["track_id"] != tid]
+                v["reason"] = "CLIP block lifted: looked like an emergency vehicle %.1f s ago" % (t - s["ev_t"])
+                d["vehicles"].append(v)
+                reported.add(tid)
             c = 0.0 if hard else v["confidence"]
             if c >= p["in"]:
                 s["acc"] += dt

@@ -1,4 +1,4 @@
-"""Writes the two per-frame JSON files (SPEC.md section 2), one line per frame."""
+"""Writes the two per-frame JSON files (docs/SPEC.md section 2), one line per frame."""
 from __future__ import annotations
 
 import json

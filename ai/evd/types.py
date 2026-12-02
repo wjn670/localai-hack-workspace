@@ -1,4 +1,4 @@
-"""Shared data types and the two JSON formats (SPEC.md section 2).
+"""Shared data types and the two JSON formats (docs/SPEC.md section 2).
 
 Both runners (backend/run_dev.py and the DL Streamer bridge) serialise through
 FrameResult, so they always produce the same JSON.

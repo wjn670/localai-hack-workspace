@@ -3,7 +3,7 @@
 
     python ai/tools/benchmark.py [--frames 200] [--size 1280x720]
 
-Run it on the Intel laptop and paste the table into PITCH_NOTES.md.
+Run it on the Intel laptop.
 """
 from __future__ import annotations
 

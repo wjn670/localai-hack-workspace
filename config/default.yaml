@@ -71,10 +71,6 @@ flash:
   max_lamp_drift: 0.6     # lit spot moving faster than this (region widths/s) is not this vehicle's lamp
   drift_min_span_s: 0.8   # ...measured over at least this long (several flash cycles, so left/right alternation averages out)
   # Crop stabilisation: move the region back by the box's wobble against the vehicle's own body
-  # (ai/evd/stabilize.py), so a steady light can't slide in and out of a cell and look like a flash.
-  stabilize: false        # Intel laptop, DL Streamer, 5 reviewed clips: on made it worse (F1 0.313 -> 0.278, false alarm 1725 -> 1833 s/h, -2.6 FPS)
-  stabilize_min_conf: 0.1  # shifts matched with less confidence count as no shift
-  stabilize_decay: 0.0     # the summed shift fades by this per frame, so matching errors don't pile up
   group_rel: 0.3          # lamp groups this strong (vs the best) join the lightbar
   lightbar_smooth: 0.5
   # Lightbar box: "cells" = outline of the flashing grid cells (also takes in the beacon's glow and its
@@ -145,7 +141,7 @@ overlay:
 runtime:
   fallback_fps: 30.0      # only used when the video has no usable timestamps
 
-# Vehicle lock (ai/evd/lock.py, contract team/LOCK_PLAN.md): a vehicle that flashed like a beacon long
+# Vehicle lock (ai/evd/lock.py): a vehicle that flashed like a beacon long
 # enough stays alerted through short gaps; vehicles lit up by it need more evidence.
 lock:
   enabled: false
@@ -171,7 +167,7 @@ lock:
 # Does a flashing vehicle LOOK like an emergency vehicle? (ai/evd/looks.py: ready-made OpenCLIP image
 # model, no training). When on, it replaces the emergency-vehicle detector (type_model is not run).
 looks:
-  enabled: true           # on (Kacper, 2026-12-02): gate F1 0.407 -> 0.502, false alarm 640 -> 342 s/h, 1 more lost vehicle (A, 59 clips). Model missing = runs without it
+  enabled: true           # on (k0lpi90, 2026-12-02): gate F1 0.407 -> 0.502, false alarm 640 -> 342 s/h, 1 more lost vehicle (A, 59 clips). Model missing = runs without it
   model: ai/models/clip_vitb32/clip_image.xml   # ~170 MB, from ai/tools/export_clip.py or the team share
   text: ai/models/clip_vitb32/text.npz
   device: NPU             # Intel laptop: the NPU is free; falls back to CPU elsewhere

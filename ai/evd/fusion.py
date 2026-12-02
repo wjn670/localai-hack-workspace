@@ -83,7 +83,7 @@ class EvidenceCounter:
     lamp group counts more, a small glint or a red-only light less), and drains slowly otherwise,
     so a real beacon survives short dropouts (blocked view, a missed detection). The vehicle is
     reported from `evidence_on_s` and stays reported until the level falls below `evidence_off_s`.
-    Measured on the tune clips with honest per-vehicle truth (team/A_research_for_B.md).
+    Measured on the tune clips with honest per-vehicle truth (docs/decision-log.md).
     """
 
     def __init__(self, cfg: dict):

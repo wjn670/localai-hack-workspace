@@ -7,7 +7,7 @@
     python ai/tools/run_clips.py --publish --name "lamp geometry rules"   # + commit results for C and D
 
 --upload sends <clip>.mp4 (with --video), .jsonl and .debug.jsonl to the team Nextcloud /outputs/
-folder (link from EVD_CLIPS_SHARE in the environment or .env, same as backend/dlstreamer/try.sh),
+folder (link from EVD_CLIPS_SHARE in the environment or .env),
 so C and D can review the newest outputs:
     python ai/tools/run_clips.py --video --upload --publish --name "what changed"
 
@@ -247,7 +247,7 @@ def upload(results: List[dict], out: Path, video: bool) -> None:
     """PUT each clip's outputs into /outputs/ of the public share (token = login, empty password)."""
     url = share_url()
     if "/s/" not in url:
-        print("upload skipped: set EVD_CLIPS_SHARE=https://.../s/<token> in .env (same link as try.sh)")
+        print("upload skipped: set EVD_CLIPS_SHARE=https://.../s/<token> in .env ")
         return
     base = url.split("/s/")[0] + "/public.php/webdav/outputs"
     token = url.split("/s/")[1].split("/")[0].split("?")[0].split("#")[0]

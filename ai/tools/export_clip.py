@@ -19,7 +19,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "ai" / "models" / "clip_vitb32"
 
-# Fixed before the review-mark tests (team/A notes 2026-12-01): 0.875 vehicle AUC on day clips,
+# Fixed before the review-mark tests (review marks, 2026-12-01): 0.875 vehicle AUC on day clips,
 # 0.80 / 0.92 (duplicate marks fixed) on round 3 that it had never seen.
 EMERGENCY = ["an ambulance", "a fire truck", "a fire engine", "a police car", "a police van",
              "an emergency vehicle with a light bar on the roof", "an ambulance with flashing lights",

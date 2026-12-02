@@ -102,7 +102,7 @@ def main() -> int:
     print("looking for the CLIP model on the team share ...")
     kind, path = find(host, auth)
     if kind is None:
-        print("CLIP model not found on the share. Ask Wiktor to upload ai/models/clip_vitb32/ "
+        print("CLIP model not found on the share. Upload ai/models/clip_vitb32/ (made by ai/tools/export_clip.py) "
               "(clip_image.xml, clip_image.bin, text.npz) to the share, then run this again.")
         return 1
     DEST.mkdir(parents=True, exist_ok=True)

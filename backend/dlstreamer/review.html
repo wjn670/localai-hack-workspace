@@ -237,7 +237,7 @@ function send(path, body, done) {
     })
     .catch(e => { sending = false; $("title").textContent = data.title; alert("Not sent: " + e.message + " (look at the terminal)"); });
 }
-// try.sh starts a new program for the next clip on the same address: wait for it, then reload.
+// The labelling app starts a new program for the next clip on the same address: wait for it, then reload.
 function waitForNext(done) {
   document.body.innerHTML = "<main><b>" + done + " Leave this tab open: the next clip appears here by itself. " +
     "If nothing is left, close it.</b></main>";

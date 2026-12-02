@@ -1,4 +1,4 @@
-description: Ultralytics YOLO11n model trained on /Users/wiktornowakowski/Library/Application Support/Claude/scratch-workspaces/15b34d98-f6b4-42bb-bf3e-11c37b0a3102/ee7efb46-42dc-4b05-b951-a0daf0f18d11/scratch-2026-11-26-b28af6/hackathon-repo/datasets/ev_v6_run.yaml
+description: Ultralytics YOLO11n fine-tuned on Roboflow Emergency Vehicles Det v6 (CC BY 4.0) + frames of our clips; classes ambulance_on/off, firetruck_on/off
 author: Ultralytics
 date: "2026-12-01T16:13:23.727215+01:00"
 version: "8.4.224"

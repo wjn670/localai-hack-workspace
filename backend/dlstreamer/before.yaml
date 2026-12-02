@@ -1,7 +1,5 @@
-# Settings on top of config/default.yaml that undo the precision changes (crop stabilisation,
-# evidence counter, bonnet rule), so check.sh compares old and new logic on the same laptop and clips.
-flash:
-  stabilize: false
+# Settings on top of config/default.yaml that undo the precision changes (evidence counter,
+# bonnet rule, lock, CLIP check), so check.sh compares old and new logic on the same laptop and clips.
 fusion:
   evidence_counter: false
   max_box_width: 9

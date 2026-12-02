@@ -4,7 +4,7 @@
     python ai/tools/replay_sweep.py --clips data/clips \
         --variant base --variant drift03:flash.max_lamp_drift=0.3 --variant both:flash.max_lamp_drift=0.3,flash.drift_min_span_s=0.5
 
-The vehicle boxes come from a finished run (results/latest/clips/<clip>.debug.jsonl.gz, or any
+The vehicle boxes come from a finished run (ai/tools/run_clips.py --out <folder>: <clip>.debug.jsonl, or any
 folder with <clip>.debug.jsonl via --boxes), so every variant sees exactly the same detections and
 the differences are only the settings. Each clip's video is decoded once for all variants.
 Writes outputs/replay/<variant>/<clip>.debug.jsonl and prints ai/tools/truth_score.py's table.
@@ -100,8 +100,7 @@ def run_clip(job: tuple) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clips", default=str(ROOT / "data" / "clips"), help="folder with <clip>.mp4")
-    ap.add_argument("--boxes", default=str(ROOT / "results" / "latest" / "clips"),
-                    help="folder with <clip>.debug.jsonl(.gz) of a finished run")
+    ap.add_argument("--boxes", required=True, help="folder with <clip>.debug.jsonl(.gz) of a finished run")
     ap.add_argument("--variant", action="append", default=[], help="name[:section.key=value,...] (repeatable)")
     ap.add_argument("--out", default=str(ROOT / "outputs" / "replay"))
     ap.add_argument("--only", default=None, help="only clips whose name contains this text")

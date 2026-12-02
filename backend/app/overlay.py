@@ -1,7 +1,7 @@
 """Draws the decision on the frame so the jury can read it by eye.
 
 Confident emergency vehicles get a red box and a cyan lightbar, plus "LOCKED" once the vehicle
-holds a lock (alerted through short gaps, team/LOCK_PLAN.md). At most one suspect (the
+holds a lock (alerted through short gaps, ai/evd/lock.py). At most one suspect (the
 strongest, from overlay.suspect_min_certainty up) gets an amber box, so the jury sees one
 vehicle go SUSPECT -> EMERGENCY. Ordinary vehicles stay invisible (overlay.draw_idle_tracks).
 For testing, the EVD_OVERLAY environment variable switches these without editing config
@@ -101,7 +101,7 @@ class Overlay:
         for v in res.vehicles:
             name = "EMERGENCY"  # the vehicle type stays in the debug JSON only, not on the video
             detail = "%s %d%%" % (name, round(v.confidence * 100))
-            # Locked (team/LOCK_PLAN.md): alerted through short gaps; getattr until ai/ has the field.
+            # Locked (ai/evd/lock.py): alerted through short gaps; getattr until ai/ has the field.
             if getattr(v, "locked", False):
                 detail += " | LOCKED"
             if v.flash_hz > 0:

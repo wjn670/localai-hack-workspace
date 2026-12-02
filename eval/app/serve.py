@@ -18,8 +18,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = Path(__file__).resolve().parent / "index.html"
-DAV = "https://ivo.lv.tab.digital/public.php/webdav/"
-TOKEN = "epGAif4arfa5MY8"
+def _share() -> tuple:
+    """Team share from EVD_CLIPS_SHARE (environment or .env, never in git): WebDAV root and token."""
+    import os
+    link = os.environ.get("EVD_CLIPS_SHARE", "")
+    env = Path(__file__).resolve().parents[2] / ".env"
+    if not link and env.exists():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            if line.startswith("EVD_CLIPS_SHARE="):
+                link = line.split("=", 1)[1].strip()
+    if "/s/" not in link:
+        raise SystemExit("Set EVD_CLIPS_SHARE=https://<host>/s/<token> in .env")
+    base, token = link.split("/s/", 1)
+    return base + "/public.php/webdav/", token.split("/")[0].split("?")[0].split("#")[0]
+
+
+DAV, TOKEN = _share()
 UA = {"User-Agent": "Mozilla/5.0"}
 AUTH = "Basic " + __import__("base64").b64encode(f"{TOKEN}:".encode()).decode()
 try:

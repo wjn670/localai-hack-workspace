@@ -1,6 +1,5 @@
 # SPEC: Edge AI Challenge, Real-Time Emergency Vehicle Detection
 
-Agreed by A and B. Changes only after A and B agree. Tasks live in PLAN.md, roles in `team/`.
 
 ## 1. Task (from the brief + the jury's spoken notes)
 - **Input:** path to an unknown dashcam **MP4, ~40 s**. Resolution, FPS, day/night, audio: unknown.

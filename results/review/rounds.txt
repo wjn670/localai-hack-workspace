@@ -1,5 +1,0 @@
-# Review rounds after round 1 (backend/label.py reads this from the backend branch).
-# One line per round, in order: <logic> <commit>:<folder with <clip>.debug.jsonl.gz> <what changed>
-# Use results of a full run (ai/tools/run_clips.py or run.sh), not a replay: a replay has no
-# emergency-vehicle model and re-detects tracker boxes, so it shows about twice the alerts.
-# fb10f26 08bc701:results/review/fb10f26 stabilisation + bonnet rule (replay, retired: 2x alerts)

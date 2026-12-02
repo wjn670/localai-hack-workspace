@@ -1,12 +1,12 @@
-# DECISIONS
+# Decision log
 
-One line each, newest at the bottom: `HH:MM  lane  decision. why.`
+What was decided during the hackathon and why, one line each, oldest first (time, lane, decision).
+Lanes: A = AI (wjn670), B = app / DL Streamer / Intel (k0lpi90), C = data tools and evaluation (robertprogramista), D = clips, labels, pitch (axon1111).
+File names mentioned in older lines may no longer exist: the repo was cleaned up on 2026-12-02 (tag pre-cleanup-2026-12-02).
 
-10:01  A  Sync test: if you see this line in your Claude's team-sync report, hooks work. Reply by adding your own test line below.
-10:03  B  Sync test reply: B saw the line from A in team-sync, hooks work.
 11:01  B  Draft plan for emergency vehicle detection added to SPEC/PLAN; lanes unchanged for now. Open for team edits.
 12:30  A  Approach C agreed: vehicle-first (YOLO + tracker + per-track flash analysis) in Gate 1, flash-first pulse map in Gate 2, fused per track. Night/far vehicles need the second path; innovation story.
-12:30  A  Roles: A Wiktor (AI, Mac), B Kacper (app + DL Streamer + Intel laptop, Windows), C data tools/eval/viewer (Mac, Gemini), D clips/labels/jury eye/pitch. Briefs in team/.
+12:30  A  Roles: A wjn670 (AI, Mac), B k0lpi90 (app + DL Streamer + Intel laptop, Windows), C robertprogramista data tools/eval/viewer (Mac, Gemini), D axon1111 clips/labels/jury eye/pitch. Briefs in team/.
 12:30  A  Detector trained on images (Roboflow + our clip frames); flash logic designed and tuned, not trained. Clips split tune/test; pitch numbers only from test.
 12:30  A  Outputs: H.264 MP4 + exact spec JSONL + debug JSONL. Videos never in git (Drive).
 12:30  A  Backbone built once by Fable on main; routine tasks Sonnet, hard problems Opus/Fable.
@@ -69,5 +69,5 @@ One line each, newest at the bottom: `HH:MM  lane  decision. why.`
 03:02  C  All 3 training archives (`ev_dashcam_v1_crops.tar.gz`, `ev_dashcam_v1_lamps.tar.gz`, `ev_external_v1.tar.gz`) also mirrored directly on GitHub Release `datasets-v1` (`https://github.com/wjn670/localai-hack-workspace/releases/tag/datasets-v1`); run `bash eval/fetch_datasets.sh` to download + unpack straight into `datasets/` without keeping 240 MB in git commits.
 03:15  A  CLIP vehicle-look check (ai/evd/looks.py, looks.enabled false, branch ai-clip): ready-made OpenCLIP ViT-B/32 via OpenVINO, no training, replaces ev_v6 while on. Full runs, 59 clips, check_marks: main F1 0.407 / FA 640 s/h / false left 29% / caught 57% / lost 14; type mode 0.447 / 643 / 30% / 61% / 12; gate mode 0.502 / 342 / 17% / 54% / 15. Day only: main 0.467 / 501 s/h; gate 0.574 / 200 s/h (-60%), lost 13 -> 14. Gate misses the rule by one net lost vehicle (round-3 marks have known errors). Model 168 MB: ai/tools/export_clip.py or the team share.
 04:10  B  Jury-style Intel test in one command: backend/dlstreamer/demo.sh [clip|mp4] runs ./run.sh as the jury would (annotated MP4 + spec JSONL checked against the contract), then the same video with the detector on CPU / GPU / NPU (+ GPU with CLIP on the NPU when the model is here), and prints frames, processing FPS, real-time factor, alerts and devices (outputs/demo/<logic>/report.txt).
-04:40  B  CLIP gate ON by default (Kacper's call, before the Intel test): looks.enabled + block_ordinary true. A's full runs, 59 clips: F1 0.407 -> 0.502, false alarm 640 -> 342 s/h, caught 57 -> 54%, 1 more lost vehicle (misses the team rule by that one). No model file = runs as before, with a warning; demo.sh / check.sh fetch the model from the share first. before.yaml switches CLIP off (check.sh compares with and without), demo.sh adds a GPU_noCLIP row; tests keep the real CLIP model out of Pipeline (tests/conftest.py).
+04:40  B  CLIP gate ON by default (k0lpi90's call, before the Intel test): looks.enabled + block_ordinary true. A's full runs, 59 clips: F1 0.407 -> 0.502, false alarm 640 -> 342 s/h, caught 57 -> 54%, 1 more lost vehicle (misses the team rule by that one). No model file = runs as before, with a warning; demo.sh / check.sh fetch the model from the share first. before.yaml switches CLIP off (check.sh compares with and without), demo.sh adds a GPU_noCLIP row; tests keep the real CLIP model out of Pipeline (tests/conftest.py).
 05:20  B  Intel, 5 clips, CLIP gate on (f90234f) vs off (bbc98f3): false alarm 948 -> 300 s/h, false left 15 -> 4%, wrong car 33 -> 25%, F1 0.237 -> 0.294, 40 -> 45.9 FPS; caught 50 -> 38%, lost day_uk_ambulance_overtake (small far ambulance CLIP never recognises). Certainty lock and CLIP memory simulated on it (lock_sim.py): lock changes nothing, CLIP memory adds false alarms (300 -> 352-624 s/h, F1 down) and recovers nothing. Lock topic closed: CLIP gate alone stays.

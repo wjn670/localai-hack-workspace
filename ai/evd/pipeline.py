@@ -77,7 +77,7 @@ class Pipeline:
         self._last_det_frame = -10 ** 9
         self._last_t: Optional[float] = None
         self._alert = False
-        # Vehicle lock (lock.py, team/LOCK_PLAN.md): None while switched off.
+        # Vehicle lock (lock.py): None while switched off.
         self.lock = LockManager(self.cfg) if self.cfg.get("lock", {}).get("enabled", False) else None
 
     def _not_a_vehicle_ahead(self, vehicle: VehicleResult, follow: Optional[float], width: int,

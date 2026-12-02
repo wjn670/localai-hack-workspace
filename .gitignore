@@ -20,7 +20,6 @@ outputs/
 data/synthetic/
 ai/models/*.pt
 runs/
-!frontend/mock/*.mp4
 
 # Training data (download separately, see ai/train/)
 datasets/

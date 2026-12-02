@@ -18,7 +18,6 @@ bursts (1.1 s). Once a vehicle has `lock.on_s` of weighted flash evidence it is 
     vehicle) is the vehicle itself, not a neighbour: it is never slowed or muted.
 Never locks: a reflection (lamps in sync with a brighter vehicle) or a box wider than
 `fusion.max_box_width` (the dashcam's own bonnet). Penalties use the locks of the previous frame.
-Contract with the overlay and viewers: team/LOCK_PLAN.md.
 """
 from __future__ import annotations
 

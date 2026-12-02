@@ -1,5 +1,0 @@
-clip,split,event_start_s,event_end_s,kind,notes
-mock_active,tune,2.0,6.0,active,mock: blue/red lightbar 4 Hz
-mock_trap,tune,,,trap-turn-signal,mock: amber turn signal no event
-mock_night_far,test,1.6,5.6,active,mock: night far blue lightbar 5 Hz
-mock_lights_off,test,,,lights-off,mock: ambulance with roof lights off

@@ -87,7 +87,7 @@ class Pipeline:
         x1, y1, x2, y2 = vehicle.box
         if x2 - x1 > fc.get("max_box_width", 9) * width:
             return "box wider than %d%% of the frame (dashcam bonnet)" % (100 * fc["max_box_width"])
-        bar = vehicle.lamp_box  # the decision box (lightbar_box is only drawn, lightbar v2)
+        bar = vehicle.lamp_box or vehicle.lightbar_box  # flashing-cell outline (as measured), not the shown bar
         if bar is not None and (bar[1] + bar[3]) / 2 > fc.get("max_lamp_y", 9) * height:
             return "flashing light low in the frame (our bonnet or the road, not a roof)"
         if follow is not None and follow < self.cfg["windscreen"]["anchor_min_follow"]:
@@ -245,7 +245,7 @@ class Pipeline:
         result = FrameResult(frame=self._frame, t=t, width=width, height=height, devices=dict(self.devices))
         by_size = sorted(tracks, key=lambda tr: -(tr.box[2] - tr.box[0]) * (tr.box[3] - tr.box[1]))
         signals: Dict[int, Optional[np.ndarray]] = {}
-        analysed: List[Tuple[object, VehicleResult]] = []
+        analysed: List[Tuple[object, VehicleResult, Optional[float]]] = []
         for rank, tr in enumerate(by_size):
             vehicle = VehicleResult(track_id=tr.id, box=tr.box, confidence=0.0, state=NONE,
                                     det_score=tr.score, reason="not analysed (too many vehicles)")
@@ -271,17 +271,17 @@ class Pipeline:
                 vehicle.colors, vehicle.pulse, vehicle.reason = flash.colors, flash.pulse, flash.reason
                 vehicle.motion = st.motion.update(tr.box, t)
                 vehicle.lf = dict(flash.lf)
-                follow = st.anchor.update(t, tr.box, flash.lamp_box)
+                follow = st.anchor.update(t, tr.box, flash.lamp_box)  # cell outline: as measured in ai-static
                 if follow is not None:
                     vehicle.lf["lamp_follow"] = round(follow, 3)
                 signals[tr.id] = flash.lamp_signal
                 if state != NONE:
                     vehicle.lightbar_box, vehicle.lamp_box = flash.lightbar_box, flash.lamp_box
-            analysed.append((tr, vehicle))
+            analysed.append((tr, vehicle, follow))
         if self.looks is not None:
-            self._update_looks(frame_bgr, t, analysed)
+            self._update_looks(frame_bgr, t, [(tr, v) for tr, v, _ in analysed])
 
-        for tr, vehicle in analysed:
+        for tr, vehicle, follow in analysed:
             # Only confident emergency vehicles are reported (JSON, overlay). Weaker evidence keeps
             # building up in the background, invisible, until it is strong enough.
             fc = cfg["fusion"]
